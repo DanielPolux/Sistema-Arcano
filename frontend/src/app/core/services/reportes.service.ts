@@ -9,6 +9,13 @@ export interface HorasPorInstructor {
   horas: number;
 }
 
+export interface UsoVehiculo {
+  vehiculoId: string;
+  placa: string;
+  clasesCompletadas: number;
+  horas: number;
+}
+
 export interface OcupacionSemanal {
   totalClases: number;
   canceladas: number;
@@ -24,6 +31,11 @@ export interface ResumenDashboard {
   horas: { contratadas: number; realizadasMes: number };
 }
 
+export interface FiltrosReporte {
+  instructorId?: string;
+  vehiculoId?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReportesService {
   private base = `${environment.apiUrl}/reportes`;
@@ -34,15 +46,36 @@ export class ReportesService {
     return this.http.get<ResumenDashboard>(`${this.base}/resumen`);
   }
 
-  horasPorInstructor(desde: Date, hasta: Date) {
+  horasPorInstructor(desde: Date, hasta: Date, filtros?: FiltrosReporte) {
     return this.http.get<HorasPorInstructor[]>(`${this.base}/horas-instructores`, {
-      params: { desde: desde.toISOString(), hasta: hasta.toISOString() },
+      params: {
+        desde: desde.toISOString(),
+        hasta: hasta.toISOString(),
+        ...(filtros?.instructorId ? { instructorId: filtros.instructorId } : {}),
+        ...(filtros?.vehiculoId ? { vehiculoId: filtros.vehiculoId } : {}),
+      },
     });
   }
 
-  ocupacionSemanal(desde: Date, hasta: Date) {
+  usoPorVehiculo(desde: Date, hasta: Date, filtros?: FiltrosReporte) {
+    return this.http.get<UsoVehiculo[]>(`${this.base}/uso-vehiculos`, {
+      params: {
+        desde: desde.toISOString(),
+        hasta: hasta.toISOString(),
+        ...(filtros?.instructorId ? { instructorId: filtros.instructorId } : {}),
+        ...(filtros?.vehiculoId ? { vehiculoId: filtros.vehiculoId } : {}),
+      },
+    });
+  }
+
+  ocupacionSemanal(desde: Date, hasta: Date, filtros?: FiltrosReporte) {
     return this.http.get<OcupacionSemanal>(`${this.base}/ocupacion-semanal`, {
-      params: { desde: desde.toISOString(), hasta: hasta.toISOString() },
+      params: {
+        desde: desde.toISOString(),
+        hasta: hasta.toISOString(),
+        ...(filtros?.instructorId ? { instructorId: filtros.instructorId } : {}),
+        ...(filtros?.vehiculoId ? { vehiculoId: filtros.vehiculoId } : {}),
+      },
     });
   }
 }

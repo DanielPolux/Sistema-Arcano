@@ -50,4 +50,166 @@
       </div>
     </section>
   }
+
+  <section class="analisis">
+    <header class="analisis-header">
+      <h2>Análisis por instructor y vehículo</h2>
+      <p>Filtra por rango de fechas, instructor o vehículo — los tres gráficos se actualizan juntos.</p>
+    </header>
+
+    <div class="filtros">
+      <div class="filtro-rango">
+        <button type="button" [class.activo]="rango() === 'semana'" (click)="cambiarRango('semana')">Esta semana</button>
+        <button type="button" [class.activo]="rango() === 'mes'" (click)="cambiarRango('mes')">Este mes</button>
+        <button type="button" [class.activo]="rango() === 'personalizado'" (click)="cambiarRango('personalizado')">
+          Personalizado
+        </button>
+      </div>
+
+      @if (rango() === 'personalizado') {
+        <label class="filtro-fecha">
+          Desde
+          <input type="date" [(ngModel)]="desdePersonalizado" (ngModelChange)="cargarAnalisis()" />
+        </label>
+        <label class="filtro-fecha">
+          Hasta
+          <input type="date" [(ngModel)]="hastaPersonalizado" (ngModelChange)="cargarAnalisis()" />
+        </label>
+      }
+
+      <label class="filtro-dimension">
+        Instructor
+        <select [(ngModel)]="filtroInstructorId" (ngModelChange)="cargarAnalisis()">
+          <option value="">Todos</option>
+          @for (i of instructores(); track i.id) {
+            <option [value]="i.id">{{ i.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filtro-dimension">
+        Vehículo
+        <select [(ngModel)]="filtroVehiculoId" (ngModelChange)="cargarAnalisis()">
+          <option value="">Todos</option>
+          @for (v of vehiculos(); track v.id) {
+            <option [value]="v.id">{{ v.placa }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="graficos">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Horas por instructor</h2>
+          <button type="button" class="link" (click)="mostrarTablaInstructores.set(!mostrarTablaInstructores())">
+            {{ mostrarTablaInstructores() ? 'Ver gráfico' : 'Ver tabla' }}
+          </button>
+        </div>
+        @if (mostrarTablaInstructores()) {
+          <table>
+            <thead>
+              <tr>
+                <th>Instructor</th>
+                <th>Clases completadas</th>
+                <th>Horas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of horasInstructores(); track h.instructorId) {
+                <tr>
+                  <td>{{ h.nombre }}</td>
+                  <td>{{ h.clasesCompletadas }}</td>
+                  <td>{{ h.horas }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">Sin datos en este rango.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <app-bar-chart [datos]="datosHorasInstructores()" color="#2a78d6" unidad="h" titulo="Horas dictadas por instructor" />
+        }
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Uso por vehículo</h2>
+          <button type="button" class="link" (click)="mostrarTablaVehiculos.set(!mostrarTablaVehiculos())">
+            {{ mostrarTablaVehiculos() ? 'Ver gráfico' : 'Ver tabla' }}
+          </button>
+        </div>
+        @if (mostrarTablaVehiculos()) {
+          <table>
+            <thead>
+              <tr>
+                <th>Vehículo</th>
+                <th>Clases completadas</th>
+                <th>Horas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of usoVehiculos(); track v.vehiculoId) {
+                <tr>
+                  <td>{{ v.placa }}</td>
+                  <td>{{ v.clasesCompletadas }}</td>
+                  <td>{{ v.horas }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">Sin datos en este rango.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <app-bar-chart [datos]="datosUsoVehiculos()" color="#eb6834" unidad="h" titulo="Horas de uso por vehículo" />
+        }
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Ocupación por día</h2>
+          <button type="button" class="link" (click)="mostrarTablaOcupacion.set(!mostrarTablaOcupacion())">
+            {{ mostrarTablaOcupacion() ? 'Ver gráfico' : 'Ver tabla' }}
+          </button>
+        </div>
+        @if (ocupacion(); as o) {
+          <p class="resumen">
+            {{ o.totalClases }} clases programadas
+            @if (o.canceladas) {
+              · {{ o.canceladas }} canceladas
+            }
+          </p>
+        }
+        @if (mostrarTablaOcupacion()) {
+          <table>
+            <thead>
+              <tr>
+                <th>Día</th>
+                <th>Clases</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of ocupacion()?.porDia ?? []; track d.dia) {
+                <tr>
+                  <td>{{ d.dia }}</td>
+                  <td>{{ d.totalClases }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <app-bar-chart
+            [datos]="datosOcupacion()"
+            color="#1baf7a"
+            [formatoValor]="formatoClases"
+            titulo="Clases programadas por día"
+          />
+        }
+      </div>
+    </div>
+  </section>
 </div>

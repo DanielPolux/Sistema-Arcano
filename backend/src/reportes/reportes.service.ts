@@ -79,9 +79,14 @@ export class ReportesService {
   }
 
   /** Horas acumuladas por instructor (solo clases COMPLETADAS) en un rango de fechas. */
-  async horasPorInstructor(academiaId: string | null, desde: Date, hasta: Date) {
+  async horasPorInstructor(
+    academiaId: string | null,
+    desde: Date,
+    hasta: Date,
+    filtros?: { instructorId?: string; vehiculoId?: string },
+  ) {
     const instructores = await this.prisma.instructor.findMany({
-      where: { academiaId: academiaId ?? undefined, activo: true },
+      where: { academiaId: academiaId ?? undefined, id: filtros?.instructorId, activo: true },
       select: { id: true, nombre: true },
     });
 
@@ -90,6 +95,7 @@ export class ReportesService {
         const clases = await this.prisma.clase.findMany({
           where: {
             instructorId: instructor.id,
+            vehiculoId: filtros?.vehiculoId,
             estado: EstadoClase.COMPLETADA,
             horaInicio: { gte: desde, lte: hasta },
           },
@@ -107,10 +113,56 @@ export class ReportesService {
     return resultado.sort((a, b) => b.horas - a.horas);
   }
 
+  /** Horas acumuladas por vehículo (solo clases COMPLETADAS con vehículo asignado) en un rango de fechas. */
+  async usoPorVehiculo(
+    academiaId: string | null,
+    desde: Date,
+    hasta: Date,
+    filtros?: { instructorId?: string; vehiculoId?: string },
+  ) {
+    const vehiculos = await this.prisma.vehiculo.findMany({
+      where: { academiaId: academiaId ?? undefined, id: filtros?.vehiculoId, activo: true },
+      select: { id: true, placa: true },
+    });
+
+    const resultado = await Promise.all(
+      vehiculos.map(async (vehiculo) => {
+        const clases = await this.prisma.clase.findMany({
+          where: {
+            vehiculoId: vehiculo.id,
+            instructorId: filtros?.instructorId,
+            estado: EstadoClase.COMPLETADA,
+            horaInicio: { gte: desde, lte: hasta },
+          },
+        });
+        const minutos = clases.reduce((acc, c) => acc + (c.horaFin.getTime() - c.horaInicio.getTime()) / 60000, 0);
+        return {
+          vehiculoId: vehiculo.id,
+          placa: vehiculo.placa,
+          clasesCompletadas: clases.length,
+          horas: Math.round((minutos / 60) * 100) / 100,
+        };
+      }),
+    );
+
+    return resultado.sort((a, b) => b.horas - a.horas);
+  }
+
   /** Ocupación semanal: clases agrupadas por día (lun-sáb) y su estado, para visualizar la grilla de horarios. */
-  async ocupacionSemanal(academiaId: string | null, desde: Date, hasta: Date) {
+  async ocupacionSemanal(
+    academiaId: string | null,
+    desde: Date,
+    hasta: Date,
+    filtros?: { instructorId?: string; vehiculoId?: string },
+  ) {
     const clases = await this.prisma.clase.findMany({
-      where: { academiaId: academiaId ?? undefined, horaInicio: { gte: desde }, horaFin: { lte: hasta } },
+      where: {
+        academiaId: academiaId ?? undefined,
+        instructorId: filtros?.instructorId,
+        vehiculoId: filtros?.vehiculoId,
+        horaInicio: { gte: desde },
+        horaFin: { lte: hasta },
+      },
       select: { horaInicio: true, horaFin: true, estado: true },
     });
 

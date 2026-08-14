@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+.vacio {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+
+.bar-chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: inherit;
+}
+
+.base {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.fila {
+  cursor: pointer;
+
+  .hit {
+    fill: transparent;
+  }
+
+  .barra {
+    transition: filter 0.1s ease;
+  }
+
+  &.activa .barra {
+    filter: brightness(1.12);
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    .barra {
+      filter: brightness(1.12);
+    }
+  }
+}
+
+.etiqueta {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.valor {
+  fill: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip {
+  pointer-events: none;
+
+  .tooltip-fondo {
+    fill: var(--color-text);
+    opacity: 0.92;
+  }
+
+  .tooltip-etiqueta {
+    fill: white;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+
+  .tooltip-valor {
+    fill: white;
+    font-size: 10.5px;
+    opacity: 0.85;
+  }
+}

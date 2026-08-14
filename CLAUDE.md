@@ -83,13 +83,17 @@ hours field stored directly on `Alumno`. Full schema in `backend/prisma/schema.p
 ### Horarios (scheduling) — the core domain logic
 `HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file:
 business-hours validation (Mon–Sat 7am–6pm — see `validarHorarioLaboral`), overlap checks for
-instructor/alumno/vehículo, `huecosDisponibles` (free-slot search for the quick-booking flow) and
-`agendarRapido` (auto-assigns the least-loaded free instructor for a given slot, without the
-caller picking one). Both `huecosDisponibles` and `agendarRapido` refuse to act if the alumno has
-no active plan or no remaining contracted hours (`calcularHorasDisponibles`). The general
-`create`/`update` endpoints (used by the admin calendar UI) do **not** enforce the hours-available
-check — that's intentional, so admins can still book outside the plan on purpose; only the
-quick-booking flow enforces it.
+instructor/alumno/vehículo, `huecosDisponibles` (free-slot search) and `agendarRapido`
+(auto-assigns the least-loaded free instructor for a given slot, without the caller picking one).
+Both refuse to act if the alumno has no active plan or no remaining contracted hours
+(`calcularHorasDisponibles`), unlike the general `create`/`update` endpoints (used by the admin
+calendar UI and `ClaseFormModal`), which do **not** enforce the hours-available check — that's
+intentional, so admins can still book outside the plan on purpose. The frontend currently only
+uses `create`/`update`/`findSemana` (both "+ Nueva clase" in Horarios and "+ Agendar clase" in the
+alumno's ficha go through the same `ClaseFormModal`, see below); `huecosDisponibles`/
+`agendarRapido` are fully implemented, tested (`horarios.service.spec.ts`) and reachable via
+`/horarios/huecos` and `/horarios/agendar-rapido`, but no UI calls them today — kept for a
+possible future self-service booking flow.
 
 ### Frontend conventions
 - **Zoneless — no `zone.js`.** Any component state that must update the view after an async
@@ -100,7 +104,11 @@ quick-booking flow enforces it.
   standalone components, constructor-injected services, `FormsModule` + `[(ngModel)]` (not
   reactive forms). `core/services/*.service.ts` wrap `HttpClient` per entity; `core/models/*.model.ts`
   hold the matching TS interfaces/enums (kept in sync with the Prisma enums by hand — there's no
-  codegen).
+  codegen). Cross-feature reusable components live in `shared/components/<name>/` (e.g.
+  `ClaseFormModal` at `features/horarios/clase-form-modal/`, used by both Horarios and the alumno's
+  ficha; `BarChart` at `shared/components/bar-chart/`, an inline-SVG horizontal bar chart used by
+  Dashboard's analysis panel — hand-rolled rather than a charting library, following the project's
+  dataviz conventions: one hue per chart, direct value labels, hover tooltip, table-view fallback).
 - Role-based route access: `roleGuard([...roles])` in `core/guards/role.guard.ts`, applied per
   route in `app.routes.ts`; `SUPER_ADMIN` always passes. Sidebar links in
   `shared/layout/shell.html` are separately conditioned on `auth.usuario()?.rol` — keep both in

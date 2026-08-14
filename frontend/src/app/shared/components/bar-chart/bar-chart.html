@@ -1,0 +1,68 @@
+@if (datos.length === 0) {
+  <p class="vacio">Sin datos en este rango.</p>
+} @else {
+  <svg
+    [attr.viewBox]="'0 0 ' + anchoGrafico + ' ' + alto"
+    [attr.height]="alto"
+    class="bar-chart"
+    role="img"
+    [attr.aria-label]="titulo"
+  >
+    <!-- línea base (cero) -->
+    <line class="base" [attr.x1]="anchoEtiqueta" [attr.x2]="anchoEtiqueta" y1="0" [attr.y2]="alto" />
+
+    @for (d of datos; track d.etiqueta; let i = $index) {
+      <g
+        class="fila"
+        [class.activa]="hoverIndex() === i"
+        tabindex="0"
+        role="button"
+        [attr.aria-label]="d.etiqueta + ': ' + etiquetaValor(d.valor)"
+        (mouseenter)="hoverIndex.set(i)"
+        (mouseleave)="hoverIndex.set(null)"
+        (focus)="hoverIndex.set(i)"
+        (blur)="hoverIndex.set(null)"
+      >
+        <!-- hit area: toda la fila, más alta que la barra visible -->
+        <rect class="hit" x="0" [attr.y]="y(i) - 4" [attr.width]="anchoGrafico" [attr.height]="altoBarra + 8" />
+
+        <text
+          class="etiqueta"
+          [attr.x]="anchoEtiqueta - 8"
+          [attr.y]="y(i) + altoBarra / 2"
+          dominant-baseline="middle"
+          text-anchor="end"
+        >
+          {{ d.etiqueta }}
+        </text>
+
+        <rect
+          class="barra"
+          [attr.x]="anchoEtiqueta"
+          [attr.y]="y(i)"
+          [attr.width]="anchoBarra(d.valor)"
+          [attr.height]="altoBarra"
+          rx="4"
+          [style.fill]="color"
+        />
+
+        <text class="valor" [attr.x]="anchoEtiqueta + anchoBarra(d.valor) + 6" [attr.y]="y(i) + altoBarra / 2" dominant-baseline="middle">
+          {{ etiquetaValor(d.valor) }}
+        </text>
+      </g>
+    }
+
+    @if (filaActiva; as fila) {
+      <g class="tooltip" [attr.transform]="'translate(' + (anchoGrafico - anchoTooltip - 4) + ',' + (filaActivaY - 6) + ')'">
+        <rect class="tooltip-fondo" [attr.width]="anchoTooltip" height="34" rx="6" />
+        <text class="tooltip-etiqueta" x="10" y="14">{{ fila.etiqueta }}</text>
+        <text class="tooltip-valor" x="10" y="28">
+          {{ etiquetaValor(fila.valor) }}
+          @if (fila.detalle) {
+            · {{ fila.detalle }}
+          }
+        </text>
+      </g>
+    }
+  </svg>
+}

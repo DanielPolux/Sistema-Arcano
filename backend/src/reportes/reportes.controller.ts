@@ -24,10 +24,25 @@ export class ReportesController {
     @CurrentUser() user: JwtPayload,
     @Query('desde') desde: string,
     @Query('hasta') hasta: string,
+    @Query('instructorId') instructorId?: string,
+    @Query('vehiculoId') vehiculoId?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
     const academiaId = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
-    return this.service.horasPorInstructor(academiaId, new Date(desde), new Date(hasta));
+    return this.service.horasPorInstructor(academiaId, new Date(desde), new Date(hasta), { instructorId, vehiculoId });
+  }
+
+  @Get('uso-vehiculos')
+  usoPorVehiculo(
+    @CurrentUser() user: JwtPayload,
+    @Query('desde') desde: string,
+    @Query('hasta') hasta: string,
+    @Query('instructorId') instructorId?: string,
+    @Query('vehiculoId') vehiculoId?: string,
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    const academiaId = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
+    return this.service.usoPorVehiculo(academiaId, new Date(desde), new Date(hasta), { instructorId, vehiculoId });
   }
 
   @Get('ocupacion-semanal')
@@ -35,9 +50,11 @@ export class ReportesController {
     @CurrentUser() user: JwtPayload,
     @Query('desde') desde: string,
     @Query('hasta') hasta: string,
+    @Query('instructorId') instructorId?: string,
+    @Query('vehiculoId') vehiculoId?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
     const academiaId = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
-    return this.service.ocupacionSemanal(academiaId, new Date(desde), new Date(hasta));
+    return this.service.ocupacionSemanal(academiaId, new Date(desde), new Date(hasta), { instructorId, vehiculoId });
   }
 }

@@ -60,11 +60,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/evaluaciones/evaluaciones').then((m) => m.Evaluaciones),
         canActivate: [roleGuard([Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR])],
       },
-      {
-        path: 'reportes',
-        loadComponent: () => import('./features/reportes/reportes').then((m) => m.Reportes),
-        canActivate: [roleGuard([Rol.ADMIN_ACADEMIA])],
-      },
     ],
   },
   { path: '**', redirectTo: '' },

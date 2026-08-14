@@ -73,15 +73,14 @@ Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environmen
 
 | Módulo | Qué hace |
 |---|---|
-| **Dashboard** | Landing de `ADMIN_ACADEMIA`/`SUPER_ADMIN`. KPIs (alumnos/instructores activos, clases hoy/semana), ingresos por estado de pago, horas dictadas este mes vs. contratadas. |
-| **Horarios** | Calendario semanal (lunes-sábado, 7am-6pm). Crear clase clickeando un hueco, editar, marcar asistencia + evaluar (instructor), cancelar. Valida traslapes de instructor/alumno/vehículo y horario laboral. |
-| **Alumnos** | Lista + alta. Cada nombre lleva a su **ficha**: datos, plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que muestra huecos libres y asigna instructor automáticamente (balanceando carga semanal). Deshabilitado si no hay plan vigente con horas disponibles. |
+| **Dashboard** | Landing de `ADMIN_ACADEMIA`/`SUPER_ADMIN`. KPIs generales (alumnos/instructores activos, clases hoy/semana), ingresos por estado de pago y horas dictadas este mes vs. contratadas — sin filtrar. Debajo, un panel de análisis filtrable por rango de fechas (semana/mes/personalizado), instructor y vehículo, con gráficos de barras interactivos (horas por instructor, uso por vehículo, ocupación por día) y vista de tabla alternable por gráfico. Reemplaza al antiguo módulo Reportes, ahora fusionado acá. |
+| **Horarios** | Calendario semanal o por día (toggle nativo del calendario), lunes-sábado 7am-6pm, con filtro por instructor. Crear clase clickeando un hueco o con "+ Nueva clase", editar, marcar asistencia + evaluar (instructor), cancelar. Al elegir la hora de inicio se propone un turno de 2 horas (ajustable). Valida traslapes de instructor/alumno/vehículo y horario laboral. |
+| **Alumnos** | Lista + alta. Cada nombre lleva a su **ficha**: datos, plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que abre el mismo formulario de Horarios con el alumno ya fijo. Deshabilitado si no hay plan vigente con horas disponibles. |
 | **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. Botón "Crear acceso" para darle login (`Usuario` rol INSTRUCTOR) a un instructor existente, o "Quitar acceso" para desvincularlo. |
 | **Vehículos** | Catálogo editable: placa, marca/modelo, transmisión, instructor asignado (opcional), desactivar/reactivar. |
 | **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
 | **Inscripciones** | Alumno + plan + categoría de licencia (A-I / A-IIb / Recategorización) + monto + forma/estado de pago. El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
 | **Evaluaciones** | El instructor califica cada clase al marcarla "Completada": nivel (Inicio / En progreso / Dominado, 3 estrellas) + observaciones. Se ve en la pestaña Evaluaciones y en la ficha del alumno. |
-| **Reportes** | Horas por instructor y ocupación semanal, por rango de fechas. |
 
 ## Modelo de datos (resumen)
 
