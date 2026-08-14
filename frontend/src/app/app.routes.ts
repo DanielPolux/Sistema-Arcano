@@ -41,6 +41,11 @@ export const routes: Routes = [
         canActivate: [roleGuard([Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR])],
       },
       {
+        path: 'vehiculos',
+        loadComponent: () => import('./features/vehiculos/vehiculos').then((m) => m.Vehiculos),
+        canActivate: [roleGuard([Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR])],
+      },
+      {
         path: 'planes',
         loadComponent: () => import('./features/planes/planes').then((m) => m.Planes),
         canActivate: [roleGuard([Rol.ADMIN_ACADEMIA])],

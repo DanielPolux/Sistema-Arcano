@@ -1,0 +1,85 @@
+<div class="vehiculos-page">
+  <header>
+    <h1>Vehículos</h1>
+    @if (puedeGestionar()) {
+      <button (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+        {{ mostrarForm() ? 'Cancelar' : '+ Nuevo vehículo' }}
+      </button>
+    }
+  </header>
+
+  @if (mostrarForm()) {
+    <form class="form-card" (ngSubmit)="guardar()">
+      <label>
+        Placa
+        <input name="placa" [(ngModel)]="form.placa" required />
+      </label>
+      <label>
+        Marca
+        <input name="marca" [(ngModel)]="form.marca" />
+      </label>
+      <label>
+        Modelo
+        <input name="modelo" [(ngModel)]="form.modelo" />
+      </label>
+      <label>
+        Transmisión
+        <select name="transmision" [(ngModel)]="form.transmision">
+          <option value="">Sin especificar</option>
+          <option value="manual">Manual</option>
+          <option value="automatico">Automático</option>
+        </select>
+      </label>
+      <label>
+        Instructor asignado
+        <select name="instructorId" [(ngModel)]="form.instructorId">
+          <option value="">Sin asignar</option>
+          @for (i of instructores(); track i.id) {
+            <option [value]="i.id">{{ i.nombre }}</option>
+          }
+        </select>
+      </label>
+      <button type="submit">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+    </form>
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th>Placa</th>
+        <th>Marca / Modelo</th>
+        <th>Transmisión</th>
+        <th>Instructor</th>
+        <th>Estado</th>
+        @if (puedeGestionar()) {
+          <th></th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (v of vehiculos(); track v.id) {
+        <tr [class.inactivo]="!v.activo">
+          <td>{{ v.placa }}</td>
+          <td>{{ marcaModelo(v) }}</td>
+          <td>{{ transmisionLabel(v.transmision) }}</td>
+          <td>{{ v.instructor?.nombre || '—' }}</td>
+          <td>
+            <span class="badge" [class.badge-inactivo]="!v.activo">{{ v.activo ? 'Activo' : 'Inactivo' }}</span>
+          </td>
+          @if (puedeGestionar()) {
+            <td class="acciones">
+              <button type="button" (click)="abrirEdicion(v)">Editar</button>
+              <button type="button" class="secundario" (click)="alternarActivo(v)">
+                {{ v.activo ? 'Desactivar' : 'Reactivar' }}
+              </button>
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td [attr.colspan]="puedeGestionar() ? 6 : 5">Sin vehículos registrados todavía.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

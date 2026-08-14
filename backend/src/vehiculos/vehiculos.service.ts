@@ -15,12 +15,16 @@ export class VehiculosService {
   findAll(academiaId: string | null) {
     return this.prisma.vehiculo.findMany({
       where: academiaId ? { academiaId } : undefined,
+      include: { instructor: { select: { id: true, nombre: true } } },
       orderBy: { placa: 'asc' },
     });
   }
 
   async findOne(id: string, academiaId: string | null) {
-    const vehiculo = await this.prisma.vehiculo.findUnique({ where: { id } });
+    const vehiculo = await this.prisma.vehiculo.findUnique({
+      where: { id },
+      include: { instructor: { select: { id: true, nombre: true } } },
+    });
     if (!vehiculo) throw new NotFoundException('Vehículo no encontrado');
     if (academiaId && vehiculo.academiaId !== academiaId) {
       throw new ForbiddenException('No tienes acceso a este vehículo');
