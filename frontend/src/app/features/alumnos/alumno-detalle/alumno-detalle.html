@@ -45,7 +45,7 @@
             <dt>Plan</dt>
             <dd>{{ i.plan.nombre }}</dd>
             <dt>Categoría</dt>
-            <dd>{{ categoriaLabel[i.categoria] }}</dd>
+            <dd>{{ i.categoria.nombre }}</dd>
             <dt>Estado de pago</dt>
             <dd>
               <span class="badge" [class]="'estado-' + i.estadoPago.toLowerCase()">

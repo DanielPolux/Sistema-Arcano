@@ -6,7 +6,7 @@ import { InscripcionesService } from '../../../core/services/inscripciones.servi
 import { HorariosService } from '../../../core/services/horarios.service';
 import { EvaluacionesService } from '../../../core/services/evaluaciones.service';
 import { Alumno } from '../../../core/models/alumno.model';
-import { CATEGORIA_LABEL, ESTADO_PAGO_LABEL, Inscripcion } from '../../../core/models/inscripcion.model';
+import { ESTADO_PAGO_LABEL, Inscripcion } from '../../../core/models/inscripcion.model';
 import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../../core/models/clase.model';
 import { Evaluacion, NIVEL_ESTRELLAS, NIVEL_LABEL } from '../../../core/models/evaluacion.model';
 import { ClaseFormModal } from '../../horarios/clase-form-modal/clase-form-modal';
@@ -20,7 +20,6 @@ const DURACION_AGENDADO_HORAS = 2; // el botón de agendar clase siempre propone
   styleUrl: './alumno-detalle.scss',
 })
 export class AlumnoDetalle implements OnInit {
-  readonly categoriaLabel = CATEGORIA_LABEL;
   readonly estadoPagoLabel = ESTADO_PAGO_LABEL;
   readonly tipoPracticaLabel = TIPO_PRACTICA_LABEL;
   readonly nivelLabel = NIVEL_LABEL;

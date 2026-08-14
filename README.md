@@ -79,14 +79,18 @@ Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environmen
 | **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. Botón "Crear acceso" para darle login (`Usuario` rol INSTRUCTOR) a un instructor existente, o "Quitar acceso" para desvincularlo. |
 | **Vehículos** | Catálogo editable: placa, marca/modelo, transmisión, instructor asignado (opcional), desactivar/reactivar. |
 | **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
-| **Inscripciones** | Alumno + plan + categoría de licencia (A-I / A-IIb / Recategorización) + monto + forma/estado de pago. El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
+| **Inscripciones** | Alumno + plan + categoría de licencia + monto + forma/estado de pago. Categoría y forma de pago salen del catálogo editable de la academia (ver Catálogos). El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
 | **Evaluaciones** | El instructor califica cada clase al marcarla "Completada": nivel (Inicio / En progreso / Dominado, 3 estrellas) + observaciones. Se ve en la pestaña Evaluaciones y en la ficha del alumno. |
+| **Catálogos** | Solo `ADMIN_ACADEMIA`/`SUPER_ADMIN`. CRUD de **Categoría de licencia** y **Forma de pago** (los únicos catálogos editables — los usa Inscripciones), más una sección de referencia de solo lectura con los demás estados fijos del sistema (estado de clase, estado de pago, tipo de práctica, nivel de evaluación, roles) y por qué no son editables. Cada academia nueva arranca con un catálogo por defecto (ver `catalogos-defecto.ts`). |
 
 ## Modelo de datos (resumen)
 
-`Academia` (tenant) → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`.
-`Clase` → `Evaluacion` (1 a 1, la llena el instructor). `Inscripcion` referencia `Alumno` + `Plan`
-(no instructor: eso vive en `Clase.instructorId`, que varía por disponibilidad).
+`Academia` (tenant) → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`,
+`CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1 a 1, la llena el instructor).
+`Inscripcion` referencia `Alumno` + `Plan` + `CategoriaLicencia` + `FormaPago` (no instructor: eso
+vive en `Clase.instructorId`, que varía por disponibilidad). `CategoriaLicencia` y `FormaPago` son
+catálogos editables por academia (no enums fijos como `EstadoClase`/`EstadoPago`/`Rol`/etc. — ver
+Catálogos arriba y la nota junto a esos modelos en el schema).
 
 Ver `backend/prisma/schema.prisma` para el detalle completo.
 

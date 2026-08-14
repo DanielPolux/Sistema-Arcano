@@ -14,6 +14,7 @@ import { ReportesModule } from './reportes/reportes.module';
 import { PlanesModule } from './planes/planes.module';
 import { InscripcionesModule } from './inscripciones/inscripciones.module';
 import { EvaluacionesModule } from './evaluaciones/evaluaciones.module';
+import { CatalogosModule } from './catalogos/catalogos.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { EvaluacionesModule } from './evaluaciones/evaluaciones.module';
     PlanesModule,
     InscripcionesModule,
     EvaluacionesModule,
+    CatalogosModule,
   ],
   controllers: [AppController],
   providers: [AppService],

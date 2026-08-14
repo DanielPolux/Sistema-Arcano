@@ -1,4 +1,4 @@
-import { CategoriaLicencia, EstadoPago, FormaPago } from '@prisma/client';
+import { EstadoPago } from '@prisma/client';
 import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreateInscripcionDto {
@@ -8,8 +8,8 @@ export class CreateInscripcionDto {
   @IsString()
   planId: string;
 
-  @IsEnum(CategoriaLicencia)
-  categoria: CategoriaLicencia;
+  @IsString()
+  categoriaId: string;
 
   @IsDateString()
   fechaInicio: string;
@@ -18,8 +18,8 @@ export class CreateInscripcionDto {
   @Min(0)
   monto: number;
 
-  @IsEnum(FormaPago)
-  formaPago: FormaPago;
+  @IsString()
+  formaPagoId: string;
 
   @IsOptional()
   @IsEnum(EstadoPago)

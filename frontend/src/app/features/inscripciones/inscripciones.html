@@ -24,11 +24,13 @@
         <div class="col-2 categorias">
           <span class="etiqueta">Categoría</span>
           <div class="opciones">
-            @for (c of categorias; track c) {
+            @for (c of categorias(); track c.id) {
               <label class="radio">
-                <input type="radio" name="categoria" [value]="c" [(ngModel)]="nuevo.categoria" />
-                {{ categoriaLabel[c] }}
+                <input type="radio" name="categoria" [value]="c.id" [(ngModel)]="nuevo.categoriaId" />
+                {{ c.nombre }}
               </label>
+            } @empty {
+              <span class="etiqueta">Sin categorías configuradas — agrégalas en Catálogos.</span>
             }
           </div>
         </div>
@@ -59,9 +61,10 @@
 
         <label>
           Forma de pago
-          <select name="formaPago" [(ngModel)]="nuevo.formaPago">
-            @for (f of formasPago; track f) {
-              <option [value]="f">{{ formaPagoLabel[f] }}</option>
+          <select name="formaPago" [(ngModel)]="nuevo.formaPagoId" required>
+            <option value="" disabled>Selecciona una forma de pago</option>
+            @for (f of formasPago(); track f.id) {
+              <option [value]="f.id">{{ f.nombre }}</option>
             }
           </select>
         </label>
@@ -114,9 +117,9 @@
           <tr>
             <td>{{ i.alumno.nombre }}</td>
             <td>{{ i.plan.nombre }}</td>
-            <td>{{ categoriaLabel[i.categoria] }}</td>
+            <td>{{ i.categoria.nombre }}</td>
             <td>{{ formatoMonto(i.monto) }}</td>
-            <td>{{ formaPagoLabel[i.formaPago] }}</td>
+            <td>{{ i.formaPago.nombre }}</td>
             <td>
               <span class="badge" [class]="'estado-' + i.estadoPago.toLowerCase()">
                 {{ estadoPagoLabel[i.estadoPago] }}

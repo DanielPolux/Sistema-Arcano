@@ -1,0 +1,138 @@
+<div class="catalogos-page">
+  <header>
+    <h1>Catálogos</h1>
+    <p>Categoría de licencia y forma de pago se usan al registrar inscripciones — puedes agregar, editar o desactivar las tuyas.</p>
+  </header>
+
+  <div class="catalogos-grid">
+    <section class="card">
+      <div class="card-header">
+        <h2>Categorías de licencia</h2>
+        <button type="button" (click)="mostrarFormCategoria() ? cancelarCategoria() : abrirNuevaCategoria()">
+          {{ mostrarFormCategoria() ? 'Cancelar' : '+ Nueva' }}
+        </button>
+      </div>
+
+      @if (mostrarFormCategoria()) {
+        <form class="form-item" (ngSubmit)="guardarCategoria()">
+          <label>
+            Nombre
+            <input name="nombreCategoria" [(ngModel)]="formCategoria.nombre" required placeholder="A-I" />
+          </label>
+          <label class="orden">
+            Orden
+            <input name="ordenCategoria" type="number" [(ngModel)]="formCategoria.orden" />
+          </label>
+          <button type="submit">{{ editandoCategoriaId() ? 'Guardar' : 'Agregar' }}</button>
+        </form>
+      }
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of categorias(); track c.id) {
+            <tr [class.inactivo]="!c.activo">
+              <td>{{ c.nombre }}</td>
+              <td>
+                <span class="badge" [class.badge-inactivo]="!c.activo">{{ c.activo ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td class="acciones">
+                <button type="button" (click)="abrirEditarCategoria(c)">Editar</button>
+                <button type="button" class="secundario" (click)="alternarActivoCategoria(c)">
+                  {{ c.activo ? 'Desactivar' : 'Reactivar' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3">Sin categorías todavía.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Formas de pago</h2>
+        <button type="button" (click)="mostrarFormFormaPago() ? cancelarFormaPago() : abrirNuevaFormaPago()">
+          {{ mostrarFormFormaPago() ? 'Cancelar' : '+ Nueva' }}
+        </button>
+      </div>
+
+      @if (mostrarFormFormaPago()) {
+        <form class="form-item" (ngSubmit)="guardarFormaPago()">
+          <label>
+            Nombre
+            <input name="nombreFormaPago" [(ngModel)]="formFormaPago.nombre" required placeholder="Depósito bancario" />
+          </label>
+          <label class="orden">
+            Orden
+            <input name="ordenFormaPago" type="number" [(ngModel)]="formFormaPago.orden" />
+          </label>
+          <button type="submit">{{ editandoFormaPagoId() ? 'Guardar' : 'Agregar' }}</button>
+        </form>
+      }
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of formasPago(); track f.id) {
+            <tr [class.inactivo]="!f.activo">
+              <td>{{ f.nombre }}</td>
+              <td>
+                <span class="badge" [class.badge-inactivo]="!f.activo">{{ f.activo ? 'Activo' : 'Inactivo' }}</span>
+              </td>
+              <td class="acciones">
+                <button type="button" (click)="abrirEditarFormaPago(f)">Editar</button>
+                <button type="button" class="secundario" (click)="alternarActivoFormaPago(f)">
+                  {{ f.activo ? 'Desactivar' : 'Reactivar' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3">Sin formas de pago todavía.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="referencia">
+    <header class="referencia-header">
+      <h2>Referencia del sistema</h2>
+      <p>
+        Estos estados son fijos: el calendario, las evaluaciones y los reportes dependen de ellos directamente, así que no se
+        pueden crear, editar ni borrar desde acá. Se muestran solo para consulta.
+      </p>
+    </header>
+
+    <div class="referencia-grid">
+      @for (grupo of referencia; track grupo.titulo) {
+        <div class="referencia-card">
+          <h3>{{ grupo.titulo }}</h3>
+          <p class="referencia-nota">{{ grupo.nota }}</p>
+          <ul class="referencia-valores">
+            @for (v of grupo.valores; track v) {
+              <li>{{ v }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </section>
+</div>

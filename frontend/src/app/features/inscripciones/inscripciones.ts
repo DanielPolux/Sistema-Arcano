@@ -5,25 +5,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { InscripcionesService } from '../../core/services/inscripciones.service';
 import { AlumnosService } from '../../core/services/alumnos.service';
 import { PlanesService } from '../../core/services/planes.service';
-import {
-  CATEGORIA_LABEL,
-  CategoriaLicencia,
-  ESTADO_PAGO_LABEL,
-  EstadoPago,
-  FORMA_PAGO_LABEL,
-  FormaPago,
-  Inscripcion,
-} from '../../core/models/inscripcion.model';
+import { CatalogosService } from '../../core/services/catalogos.service';
+import { ESTADO_PAGO_LABEL, EstadoPago, Inscripcion } from '../../core/models/inscripcion.model';
+import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
 import { Alumno } from '../../core/models/alumno.model';
 import { Plan } from '../../core/models/plan.model';
 
 interface NuevaInscripcionForm {
   alumnoId: string;
   planId: string;
-  categoria: CategoriaLicencia;
+  categoriaId: string;
   fechaInicio: string; // yyyy-MM-dd
   monto: number;
-  formaPago: FormaPago;
+  formaPagoId: string;
   estadoPago: EstadoPago;
   fechaPago: string;
   notas: string;
@@ -41,10 +35,10 @@ function formVacio(): NuevaInscripcionForm {
   return {
     alumnoId: '',
     planId: '',
-    categoria: CategoriaLicencia.A_I,
+    categoriaId: '',
     fechaInicio: hoyLocal(),
     monto: 0,
-    formaPago: FormaPago.EFECTIVO,
+    formaPagoId: '',
     estadoPago: EstadoPago.PENDIENTE,
     fechaPago: '',
     notas: '',
@@ -58,16 +52,14 @@ function formVacio(): NuevaInscripcionForm {
   styleUrl: './inscripciones.scss',
 })
 export class Inscripciones implements OnInit {
-  readonly categorias = Object.values(CategoriaLicencia);
-  readonly categoriaLabel = CATEGORIA_LABEL;
-  readonly formasPago = Object.values(FormaPago);
-  readonly formaPagoLabel = FORMA_PAGO_LABEL;
   readonly estadosPago = Object.values(EstadoPago);
   readonly estadoPagoLabel = ESTADO_PAGO_LABEL;
 
   inscripciones = signal<Inscripcion[]>([]);
   alumnos = signal<Alumno[]>([]);
   planes = signal<Plan[]>([]);
+  categorias = signal<CategoriaLicencia[]>([]);
+  formasPago = signal<FormaPago[]>([]);
 
   mostrarForm = signal(false);
   guardando = signal(false);
@@ -79,12 +71,15 @@ export class Inscripciones implements OnInit {
     private service: InscripcionesService,
     private alumnosService: AlumnosService,
     private planesService: PlanesService,
+    private catalogosService: CatalogosService,
   ) {}
 
   ngOnInit() {
     this.cargar();
     this.alumnosService.listar().subscribe((data) => this.alumnos.set(data));
     this.planesService.listar().subscribe((data) => this.planes.set(data));
+    this.catalogosService.listarCategorias().subscribe((data) => this.categorias.set(data.filter((c) => c.activo)));
+    this.catalogosService.listarFormasPago().subscribe((data) => this.formasPago.set(data.filter((f) => f.activo)));
   }
 
   cargar() {
@@ -108,6 +103,10 @@ export class Inscripciones implements OnInit {
       this.error.set('Selecciona alumno y plan.');
       return;
     }
+    if (!this.nuevo.categoriaId || !this.nuevo.formaPagoId) {
+      this.error.set('Selecciona categoría y forma de pago.');
+      return;
+    }
 
     this.error.set(null);
     this.guardando.set(true);
@@ -116,10 +115,10 @@ export class Inscripciones implements OnInit {
       .crear({
         alumnoId: this.nuevo.alumnoId,
         planId: this.nuevo.planId,
-        categoria: this.nuevo.categoria,
+        categoriaId: this.nuevo.categoriaId,
         fechaInicio: this.nuevo.fechaInicio,
         monto: this.nuevo.monto,
-        formaPago: this.nuevo.formaPago,
+        formaPagoId: this.nuevo.formaPagoId,
         estadoPago: this.nuevo.estadoPago,
         fechaPago: this.nuevo.fechaPago || undefined,
         notas: this.nuevo.notas || undefined,

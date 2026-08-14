@@ -25,21 +25,6 @@ enum EstadoClase {
   NO_ASISTIO
 }
 
-// Categorías de licencia de conducir en Perú que maneja la academia.
-enum CategoriaLicencia {
-  A_I
-  A_IIB
-  RECATEGORIZACION
-}
-
-enum FormaPago {
-  EFECTIVO
-  TRANSFERENCIA
-  TARJETA
-  YAPE
-  PLIN
-}
-
 enum EstadoPago {
   PENDIENTE
   PARCIAL
@@ -67,13 +52,15 @@ model Academia {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  usuarios      Usuario[]
-  alumnos       Alumno[]
-  instructores  Instructor[]
-  vehiculos     Vehiculo[]
-  clases        Clase[]
-  planes        Plan[]
-  inscripciones Inscripcion[]
+  usuarios           Usuario[]
+  alumnos            Alumno[]
+  instructores       Instructor[]
+  vehiculos          Vehiculo[]
+  clases             Clase[]
+  planes             Plan[]
+  inscripciones      Inscripcion[]
+  categoriasLicencia CategoriaLicencia[]
+  formasPago         FormaPago[]
 
   @@map("academias")
 }
@@ -235,23 +222,59 @@ model Plan {
   @@map("planes")
 }
 
+// Catálogos editables por academia (a diferencia de los enums de arriba, que son estados fijos
+// de los que depende la lógica de negocio — ver CLAUDE.md). Categoría de licencia y forma de pago
+// son solo etiquetas descriptivas en Inscripcion, sin ninguna rama de código atada a un valor
+// puntual, así que cada academia puede tener las suyas.
+model CategoriaLicencia {
+  id        String   @id @default(cuid())
+  nombre    String // "A-I", "A-IIb", "Recategorización", ...
+  orden     Int      @default(0)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  inscripciones Inscripcion[]
+
+  @@index([academiaId])
+  @@map("categorias_licencia")
+}
+
+model FormaPago {
+  id        String   @id @default(cuid())
+  nombre    String // "Efectivo", "Yape", ...
+  orden     Int      @default(0)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  inscripciones Inscripcion[]
+
+  @@index([academiaId])
+  @@map("formas_pago")
+}
+
 // Ficha de inscripción: conecta a un alumno con el plan que contrató, el monto
 // acordado y el estado de pago. Reemplaza el `horasContratadas` suelto de Alumno
 // como fuente de verdad de "qué compró y cuánto ha avanzado".
 // El instructor NO se fija aquí: se asigna por clase (Clase.instructorId) porque
 // varía según disponibilidad, no queda atado a toda la inscripción.
 model Inscripcion {
-  id          String            @id @default(cuid())
-  categoria   CategoriaLicencia
+  id          String     @id @default(cuid())
   fechaInicio DateTime
-  monto       Decimal           @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
-  formaPago   FormaPago
-  estadoPago  EstadoPago        @default(PENDIENTE)
+  monto       Decimal    @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
+  estadoPago  EstadoPago @default(PENDIENTE)
   fechaPago   DateTime?
   notas       String?
-  activo      Boolean           @default(true)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  activo      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   academiaId String
   academia   Academia @relation(fields: [academiaId], references: [id])
@@ -262,7 +285,15 @@ model Inscripcion {
   planId String
   plan   Plan   @relation(fields: [planId], references: [id])
 
+  categoriaId String
+  categoria   CategoriaLicencia @relation(fields: [categoriaId], references: [id])
+
+  formaPagoId String
+  formaPago   FormaPago @relation(fields: [formaPagoId], references: [id])
+
   @@index([academiaId])
   @@index([alumnoId])
+  @@index([categoriaId])
+  @@index([formaPagoId])
   @@map("inscripciones")
 }

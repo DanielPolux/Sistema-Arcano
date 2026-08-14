@@ -71,14 +71,29 @@ services take an already-resolved `academiaId` and do the Prisma calls. Follow t
 new entity rather than nesting logic inside an existing module.
 
 ### Core data model
-`Academia` → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`.
-`Clase` → `Evaluacion` (1:1, filled in by the instructor when marking a class `COMPLETADA`).
-`Inscripcion` links `Alumno` + `Plan` (categoría, monto, forma/estado de pago) but **not**
-instructor — instructor assignment lives on `Clase.instructorId` because it varies per class by
-availability, not per enrollment. Hours-available logic is derived live from active
-`Inscripcion.plan` hours minus `COMPLETADA`/`PROGRAMADA` `Clase` durations (see
-`HorariosService.calcularHorasDisponibles` and mirrored in `alumno-detalle.ts`) — there's no
-hours field stored directly on `Alumno`. Full schema in `backend/prisma/schema.prisma`.
+`Academia` → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`,
+`CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1:1, filled in by the instructor when
+marking a class `COMPLETADA`). `Inscripcion` links `Alumno` + `Plan` + `CategoriaLicencia` +
+`FormaPago` (monto, forma/estado de pago) but **not** instructor — instructor assignment lives on
+`Clase.instructorId` because it varies per class by availability, not per enrollment.
+Hours-available logic is derived live from active `Inscripcion.plan` hours minus
+`COMPLETADA`/`PROGRAMADA` `Clase` durations (see `HorariosService.calcularHorasDisponibles` and
+mirrored in `alumno-detalle.ts`) — there's no hours field stored directly on `Alumno`. Full schema
+in `backend/prisma/schema.prisma`.
+
+**Enum vs. editable catalog:** `Rol`, `EstadoClase`, `EstadoPago`, `TipoPractica`,
+`NivelEvaluacion` are plain Prisma enums, fixed on purpose — business logic branches directly on
+their values throughout `HorariosService`, `EvaluacionesService`, `ReportesService`, etc., so
+making them admin-editable would risk breaking scheduling/reporting. `CategoriaLicencia` and
+`FormaPago` are the opposite: real per-academia models (`backend/src/catalogos/`), because they're
+just descriptive labels on `Inscripcion` with no branching logic anywhere — genuinely safe to let
+each academia customize. Both get seeded with sensible defaults
+(`catalogos/catalogos-defecto.ts`) whenever an academia is created (`AcademiasService.create`) and
+in `prisma/seed.ts` — skipping that seeding breaks Inscripciones (the FKs are required), so if you
+add a similar "is this enum or a real catalog" call for a new field, replicate that seeding, not
+just the schema change. The frontend's read-only reference for the fixed enums lives in
+`features/catalogos/catalogos.ts` (`REFERENCIA_SISTEMA`), hand-maintained, not derived from the
+Prisma schema.
 
 ### Horarios (scheduling) — the core domain logic
 `HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file:
@@ -112,7 +127,12 @@ possible future self-service booking flow.
 - Role-based route access: `roleGuard([...roles])` in `core/guards/role.guard.ts`, applied per
   route in `app.routes.ts`; `SUPER_ADMIN` always passes. Sidebar links in
   `shared/layout/shell.html` are separately conditioned on `auth.usuario()?.rol` — keep both in
-  sync when adding a role-gated page.
+  sync when adding a role-gated page. The sidebar is grouped into four `.nav-grupo` blocks —
+  Principal (Dashboard), Gestión (Horarios/Alumnos/Evaluaciones/Inscripciones), Análisis (reserved,
+  currently empty — nothing renders there until something is added), Configuración
+  (Vehículos/Instructores/Planes/Catálogos) — each link with a small inline-SVG icon
+  (`.nav-icon`, 24×24 viewBox, stroke-only). A group's `@if` wraps its own visibility; if every
+  link inside a group is role-gated out, hide the whole group rather than showing an empty header.
 - **Dates:** `toISOString().slice(0,10)` / `new Date("yyyy-mm-dd")` parse as UTC and land on the
   wrong calendar day in the evening in Perú (UTC-5). Build local dates manually
   (`new Date(año, mes-1, día)`) and read them back with Angular's `DatePipe` using the `'UTC'`
