@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FullCalendarModule } from '@fullcalendar/angular';
-import { CalendarOptions, DateSelectArg, EventClickArg, EventInput } from '@fullcalendar/core';
+import { CalendarOptions, DateSelectArg, EventClickArg, EventContentArg, EventInput } from '@fullcalendar/core';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import esLocale from '@fullcalendar/core/locales/es';
@@ -54,6 +54,33 @@ interface ClaseFormData {
 function toDatetimeLocal(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Contenido de cada clase en el calendario: como siempre dura 2 horas hay espacio de sobra
+ * para mostrar la hora, el alumno y el instructor en líneas separadas (en vez del título
+ * genérico de una sola línea que arma FullCalendar por defecto).
+ */
+function renderContenidoClase(arg: EventContentArg) {
+  const clase = arg.event.extendedProps['clase'] as Clase;
+
+  const contenedor = document.createElement('div');
+  contenedor.className = 'evento-clase';
+
+  const hora = document.createElement('div');
+  hora.className = 'evento-hora';
+  hora.textContent = arg.timeText;
+
+  const alumno = document.createElement('div');
+  alumno.className = 'evento-linea';
+  alumno.textContent = `Alumno: ${clase.alumno.nombre}`;
+
+  const instructor = document.createElement('div');
+  instructor.className = 'evento-linea';
+  instructor.textContent = `Instructor: ${clase.instructor.nombre}`;
+
+  contenedor.append(hora, alumno, instructor);
+  return { domNodes: [contenedor] };
 }
 
 @Component({
@@ -114,6 +141,7 @@ export class Horarios implements OnInit {
     selectMirror: true,
     unselectAuto: true,
     events: [],
+    eventContent: renderContenidoClase,
     select: (info) => this.onSelect(info),
     eventClick: (info) => this.onEventClick(info),
     datesSet: (info) => {

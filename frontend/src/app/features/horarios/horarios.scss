@@ -40,6 +40,26 @@
   padding: 1rem;
 }
 
+// Contenido de cada clase (ver renderContenidoClase en horarios.ts): hora arriba,
+// alumno e instructor debajo, cada uno en su propia línea.
+.evento-clase {
+  padding: 2px 4px;
+  overflow: hidden;
+  line-height: 1.3;
+
+  .evento-hora {
+    font-weight: 700;
+    font-size: 0.75rem;
+  }
+
+  .evento-linea {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .detalle-overlay {
   position: fixed;
   inset: 0;
