@@ -30,6 +30,25 @@
     </form>
   }
 
+  @if (creandoAccesoPara(); as instructor) {
+    <form class="form-card" (ngSubmit)="guardarAcceso()">
+      <p class="acceso-titulo">Crear acceso al sistema para «{{ instructor.nombre }}»</p>
+      <label>
+        Correo de acceso
+        <input name="accesoEmail" type="email" [(ngModel)]="accesoForm.email" required />
+      </label>
+      <label>
+        Contraseña
+        <input name="accesoPassword" type="password" minlength="6" [(ngModel)]="accesoForm.password" required />
+      </label>
+      <button type="submit">Crear acceso</button>
+      <button type="button" class="secundario" (click)="cancelarAcceso()">Cancelar</button>
+      @if (errorAcceso()) {
+        <p class="error">{{ errorAcceso() }}</p>
+      }
+    </form>
+  }
+
   <table>
     <thead>
       <tr>
@@ -38,6 +57,7 @@
         <th>Correo</th>
         <th>Licencia</th>
         <th>Estado</th>
+        <th>Acceso</th>
         @if (puedeGestionar()) {
           <th></th>
         }
@@ -53,18 +73,30 @@
           <td>
             <span class="badge" [class.badge-inactivo]="!i.activo">{{ i.activo ? 'Activo' : 'Inactivo' }}</span>
           </td>
+          <td>
+            @if (i.usuario) {
+              <span class="badge">{{ i.usuario.email }}</span>
+            } @else {
+              <span class="badge badge-inactivo">Sin acceso</span>
+            }
+          </td>
           @if (puedeGestionar()) {
             <td class="acciones">
               <button type="button" (click)="abrirEdicion(i)">Editar</button>
               <button type="button" class="secundario" (click)="alternarActivo(i)">
                 {{ i.activo ? 'Desactivar' : 'Reactivar' }}
               </button>
+              @if (i.usuario) {
+                <button type="button" class="secundario" (click)="quitarAcceso(i)">Quitar acceso</button>
+              } @else {
+                <button type="button" (click)="abrirAcceso(i)">Crear acceso</button>
+              }
             </td>
           }
         </tr>
       } @empty {
         <tr>
-          <td [attr.colspan]="puedeGestionar() ? 6 : 5">Sin instructores registrados todavía.</td>
+          <td [attr.colspan]="puedeGestionar() ? 7 : 6">Sin instructores registrados todavía.</td>
         </tr>
       }
     </tbody>

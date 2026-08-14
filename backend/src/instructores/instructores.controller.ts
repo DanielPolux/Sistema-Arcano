@@ -8,6 +8,7 @@ import type { JwtPayload } from '../common/jwt-payload.interface';
 import { InstructoresService } from './instructores.service';
 import { CreateInstructorDto } from './dto/create-instructor.dto';
 import { UpdateInstructorDto } from './dto/update-instructor.dto';
+import { CrearUsuarioInstructorDto } from './dto/crear-usuario-instructor.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('instructores')
@@ -50,5 +51,17 @@ export class InstructoresController {
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.service.remove(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+  }
+
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Post(':id/usuario')
+  crearUsuario(@Param('id') id: string, @Body() dto: CrearUsuarioInstructorDto, @CurrentUser() user: JwtPayload) {
+    return this.service.crearUsuario(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  }
+
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Delete(':id/usuario')
+  desvincularUsuario(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.service.desvincularUsuario(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
   }
 }

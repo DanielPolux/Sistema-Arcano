@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { CreateInstructor, Instructor } from '../models/instructor.model';
+import { CreateInstructor, CrearUsuarioInstructor, Instructor } from '../models/instructor.model';
 
 @Injectable({ providedIn: 'root' })
 export class InstructoresService {
@@ -33,5 +33,13 @@ export class InstructoresService {
     return this.http.get<{ instructorId: string; clases: number; horas: number }>(`${this.base}/${id}/horas`, {
       params: { desde, hasta },
     });
+  }
+
+  crearUsuario(id: string, dto: CrearUsuarioInstructor) {
+    return this.http.post<Instructor>(`${this.base}/${id}/usuario`, dto);
+  }
+
+  desvincularUsuario(id: string) {
+    return this.http.delete<Instructor>(`${this.base}/${id}/usuario`);
   }
 }

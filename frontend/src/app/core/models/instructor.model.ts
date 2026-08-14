@@ -1,3 +1,10 @@
+export interface UsuarioVinculado {
+  id: string;
+  email: string;
+  nombre: string;
+  activo: boolean;
+}
+
 export interface Instructor {
   id: string;
   nombre: string;
@@ -6,6 +13,8 @@ export interface Instructor {
   licencia?: string | null;
   activo: boolean;
   academiaId: string;
+  usuarioId?: string | null;
+  usuario?: UsuarioVinculado | null;
 }
 
 export interface CreateInstructor {
@@ -13,4 +22,10 @@ export interface CreateInstructor {
   telefono?: string;
   email?: string;
   licencia?: string;
+}
+
+export interface CrearUsuarioInstructor {
+  email: string;
+  password: string;
+  nombre?: string;
 }

@@ -1,5 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { InstructoresService } from '../../core/services/instructores.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Instructor } from '../../core/models/instructor.model';
@@ -20,6 +21,15 @@ function instructorAFormulario(i: Instructor): InstructorForm {
   return { nombre: i.nombre, telefono: i.telefono ?? '', email: i.email ?? '', licencia: i.licencia ?? '' };
 }
 
+interface AccesoForm {
+  email: string;
+  password: string;
+}
+
+function accesoVacio(): AccesoForm {
+  return { email: '', password: '' };
+}
+
 @Component({
   selector: 'app-instructores',
   imports: [FormsModule],
@@ -32,6 +42,11 @@ export class Instructores implements OnInit {
   editandoId = signal<string | null>(null);
 
   form: InstructorForm = instructorVacio();
+
+  // Instructor para el que se está creando un acceso (usuario/contraseña), o null si el diálogo está cerrado.
+  creandoAccesoPara = signal<Instructor | null>(null);
+  accesoForm: AccesoForm = accesoVacio();
+  errorAcceso = signal<string | null>(null);
 
   constructor(
     private service: InstructoresService,
@@ -89,5 +104,36 @@ export class Instructores implements OnInit {
 
     const peticion = i.activo ? this.service.desactivar(i.id) : this.service.reactivar(i.id);
     peticion.subscribe(() => this.cargar());
+  }
+
+  abrirAcceso(i: Instructor) {
+    this.errorAcceso.set(null);
+    this.accesoForm = accesoVacio();
+    this.creandoAccesoPara.set(i);
+  }
+
+  cancelarAcceso() {
+    this.creandoAccesoPara.set(null);
+  }
+
+  guardarAcceso() {
+    const instructor = this.creandoAccesoPara();
+    if (!instructor || !this.accesoForm.email.trim() || !this.accesoForm.password.trim()) return;
+
+    this.errorAcceso.set(null);
+    this.service.crearUsuario(instructor.id, this.accesoForm).subscribe({
+      next: () => {
+        this.creandoAccesoPara.set(null);
+        this.cargar();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.errorAcceso.set(err.error?.message ?? 'No se pudo crear el acceso.');
+      },
+    });
+  }
+
+  quitarAcceso(i: Instructor) {
+    if (!confirm(`¿Quitar el acceso de "${i.nombre}"? Su cuenta no se borra, solo deja de estar vinculada.`)) return;
+    this.service.desvincularUsuario(i.id).subscribe(() => this.cargar());
   }
 }
