@@ -9,10 +9,15 @@ export class HorariosService {
 
   constructor(private http: HttpClient) {}
 
-  /** Trae todas las clases entre dos fechas (usado por la vista de calendario semanal). */
-  semana(desde: Date, hasta: Date, alumnoId?: string) {
+  /** Trae todas las clases entre dos fechas (usado por la vista de calendario). */
+  semana(desde: Date, hasta: Date, filtros?: { alumnoId?: string; instructorId?: string }) {
     return this.http.get<Clase[]>(`${this.base}/semana`, {
-      params: { desde: desde.toISOString(), hasta: hasta.toISOString(), ...(alumnoId ? { alumnoId } : {}) },
+      params: {
+        desde: desde.toISOString(),
+        hasta: hasta.toISOString(),
+        ...(filtros?.alumnoId ? { alumnoId: filtros.alumnoId } : {}),
+        ...(filtros?.instructorId ? { instructorId: filtros.instructorId } : {}),
+      },
     });
   }
 

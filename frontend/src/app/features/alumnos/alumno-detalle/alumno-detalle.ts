@@ -70,7 +70,7 @@ export class AlumnoDetalle implements OnInit {
     const hasta = new Date();
     hasta.setFullYear(hasta.getFullYear() + 1);
 
-    this.horariosService.semana(desde, hasta, this.alumnoId).subscribe((clases) => {
+    this.horariosService.semana(desde, hasta, { alumnoId: this.alumnoId }).subscribe((clases) => {
       const ahora = new Date();
 
       this.proximasClases.set(

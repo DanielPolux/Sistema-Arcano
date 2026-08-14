@@ -30,6 +30,29 @@
         background: var(--color-primary-hover);
       }
     }
+
+    .acciones-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .filtro-instructor {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--color-text-muted);
+
+      select {
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius);
+        font-size: 0.85rem;
+        color: var(--color-text);
+      }
+    }
   }
 }
 

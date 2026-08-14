@@ -1,13 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import { CalendarOptions, DateSelectArg, EventClickArg, EventContentArg, EventInput } from '@fullcalendar/core';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import esLocale from '@fullcalendar/core/locales/es';
 import { HorariosService } from '../../core/services/horarios.service';
+import { InstructoresService } from '../../core/services/instructores.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../core/models/clase.model';
+import { Instructor } from '../../core/models/instructor.model';
 import { Rol } from '../../core/models/rol.enum';
 import { ClaseFormModal, ModoClaseForm } from './clase-form-modal/clase-form-modal';
 
@@ -47,11 +50,11 @@ function renderContenidoClase(arg: EventContentArg) {
 
 @Component({
   selector: 'app-horarios',
-  imports: [FullCalendarModule, DatePipe, ClaseFormModal],
+  imports: [FullCalendarModule, DatePipe, FormsModule, ClaseFormModal],
   templateUrl: './horarios.html',
   styleUrl: './horarios.scss',
 })
-export class Horarios {
+export class Horarios implements OnInit {
   // Solo se usa en la vista de detalle de solo lectura (rol ALUMNO)
   readonly tipoPracticaLabel = TIPO_PRACTICA_LABEL;
 
@@ -61,6 +64,10 @@ export class Horarios {
   formModo = signal<ModoClaseForm>('crear');
   claseEditando = signal<Clase | null>(null);
   horaInicioSugerida = signal<Date | null>(null);
+
+  // Filtro por instructor (solo visible para quien gestiona el horario, ver puedeGestionar())
+  instructores = signal<Instructor[]>([]);
+  filtroInstructorId = signal('');
 
   private rangoDesde = new Date();
   private rangoHasta = new Date();
@@ -74,7 +81,9 @@ export class Horarios {
     headerToolbar: {
       left: 'prev,next today',
       center: 'title',
-      right: '',
+      // Alterna semana/día: en un día muy cargado (varios instructores a la misma hora),
+      // la vista de día da más ancho por clase y evita que se compriman ilegibles.
+      right: 'timeGridWeek,timeGridDay',
     },
     // Grilla de horario laboral: lunes a sábado, 7:00am - 6:00pm
     hiddenDays: [0], // oculta domingo (0)
@@ -101,8 +110,15 @@ export class Horarios {
 
   constructor(
     private horariosService: HorariosService,
+    private instructoresService: InstructoresService,
     public auth: AuthService,
   ) {}
+
+  ngOnInit(): void {
+    if (this.puedeGestionar()) {
+      this.instructoresService.listar().subscribe((data) => this.instructores.set(data));
+    }
+  }
 
   puedeGestionar(): boolean {
     const rol = this.auth.usuario()?.rol;
@@ -113,8 +129,13 @@ export class Horarios {
     return this.auth.usuario()?.rol === Rol.INSTRUCTOR;
   }
 
+  onFiltroInstructorChange() {
+    this.cargarSemana();
+  }
+
   private cargarSemana() {
-    this.horariosService.semana(this.rangoDesde, this.rangoHasta).subscribe((clases) => {
+    const instructorId = this.filtroInstructorId() || undefined;
+    this.horariosService.semana(this.rangoDesde, this.rangoHasta, { instructorId }).subscribe((clases) => {
       const events: EventInput[] = clases.map((c) => ({
         id: c.id,
         title: `${c.alumno.nombre} — ${c.instructor.nombre}`,
