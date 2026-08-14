@@ -1,0 +1,514 @@
+// Los mocks manuales de Prisma abajo son deliberadamente `any` (jest.fn() sin tipar) — más simple
+// que replicar los tipos de Prisma.ClaseFindManyArgs, etc. para un test unitario.
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { EstadoClase } from '@prisma/client';
+import { HorariosService } from './horarios.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+// Lunes y domingo fijos de referencia (evita que los tests dependan del día en que corren).
+const LUNES = (hora: number, minuto = 0) => new Date(2026, 7, 17, hora, minuto); // 17/08/2026 es lunes
+const DOMINGO = (hora: number, minuto = 0) =>
+  new Date(2026, 7, 16, hora, minuto); // 16/08/2026 es domingo
+
+function crearPrismaMock() {
+  return {
+    clase: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      groupBy: jest.fn(),
+    },
+    inscripcion: { findMany: jest.fn() },
+    instructor: { findMany: jest.fn() },
+  };
+}
+
+type PrismaMock = ReturnType<typeof crearPrismaMock>;
+
+describe('HorariosService', () => {
+  let service: HorariosService;
+  let prisma: PrismaMock;
+
+  beforeEach(() => {
+    prisma = crearPrismaMock();
+    service = new HorariosService(prisma as unknown as PrismaService);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('create', () => {
+    const dtoBase = {
+      alumnoId: 'alumno-1',
+      instructorId: 'instructor-1',
+      vehiculoId: 'vehiculo-1',
+      academiaId: 'academia-1',
+    };
+
+    it('rechaza si falta academiaId', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          academiaId: undefined,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('rechaza si horaInicio no es antes que horaFin', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(11).toISOString(),
+          horaFin: LUNES(9).toISOString(),
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rechaza clases en domingo', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: DOMINGO(9).toISOString(),
+          horaFin: DOMINGO(11).toISOString(),
+        }),
+      ).rejects.toThrow(/lunes a sábado/);
+    });
+
+    it('rechaza clases fuera de 7am-6pm', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(6).toISOString(),
+          horaFin: LUNES(8).toISOString(),
+        }),
+      ).rejects.toThrow(/7:00am y 6:00pm/);
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(17).toISOString(),
+          horaFin: LUNES(19).toISOString(),
+        }),
+      ).rejects.toThrow(/7:00am y 6:00pm/);
+    });
+
+    it('rechaza si el instructor ya tiene una clase traslapada', async () => {
+      prisma.clase.findFirst.mockImplementation((args: any) =>
+        Promise.resolve('instructorId' in args.where ? { id: 'choque' } : null),
+      );
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+        }),
+      ).rejects.toThrow('El instructor ya tiene una clase en ese horario');
+    });
+
+    it('rechaza si el alumno ya tiene una clase traslapada', async () => {
+      prisma.clase.findFirst.mockImplementation((args: any) =>
+        Promise.resolve('alumnoId' in args.where ? { id: 'choque' } : null),
+      );
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+        }),
+      ).rejects.toThrow('El alumno ya tiene una clase en ese horario');
+    });
+
+    it('rechaza si el vehículo ya está asignado en ese horario', async () => {
+      prisma.clase.findFirst.mockImplementation((args: any) =>
+        Promise.resolve('vehiculoId' in args.where ? { id: 'choque' } : null),
+      );
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+        }),
+      ).rejects.toThrow('El vehículo ya está asignado en ese horario');
+    });
+
+    it('no valida traslape de vehículo si no se manda vehiculoId', async () => {
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
+
+      await service.create({
+        ...dtoBase,
+        vehiculoId: undefined,
+        horaInicio: LUNES(9).toISOString(),
+        horaFin: LUNES(11).toISOString(),
+      });
+
+      // Solo instructor + alumno, nunca se consulta traslape de vehículo.
+      expect(prisma.clase.findFirst).toHaveBeenCalledTimes(2);
+    });
+
+    it('crea la clase cuando todo es válido', async () => {
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
+
+      const horaInicio = LUNES(9);
+      const horaFin = LUNES(11);
+      await service.create({
+        ...dtoBase,
+        horaInicio: horaInicio.toISOString(),
+        horaFin: horaFin.toISOString(),
+      });
+
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            academiaId: 'academia-1',
+            alumnoId: 'alumno-1',
+            instructorId: 'instructor-1',
+            vehiculoId: 'vehiculo-1',
+            horaInicio,
+            horaFin,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('huecosDisponibles', () => {
+    const academiaId = 'academia-1';
+    const alumnoId = 'alumno-1';
+
+    function mockHorasDisponibles(
+      horasContratadas: number,
+      clasesDelAlumnoParaHoras: any[] = [],
+    ) {
+      prisma.inscripcion.findMany.mockResolvedValue(
+        horasContratadas > 0
+          ? [{ plan: { horasViaPublica: horasContratadas, horasCircuito: 0 } }]
+          : [],
+      );
+      // clase.findMany se usa tanto para las horas ya usadas del alumno como para las clases del día;
+      // se distingue porque solo el segundo caso filtra por academiaId.
+      prisma.clase.findMany.mockImplementation((args: any) =>
+        Promise.resolve(
+          'academiaId' in args.where ? [] : clasesDelAlumnoParaHoras,
+        ),
+      );
+    }
+
+    it('retorna vacío si el alumno no tiene horas disponibles', async () => {
+      mockHorasDisponibles(0);
+
+      const huecos = await service.huecosDisponibles(
+        academiaId,
+        alumnoId,
+        LUNES(0),
+        120,
+      );
+      expect(huecos).toEqual([]);
+    });
+
+    it('retorna vacío en domingo', async () => {
+      mockHorasDisponibles(10);
+
+      const huecos = await service.huecosDisponibles(
+        academiaId,
+        alumnoId,
+        DOMINGO(0),
+        120,
+      );
+      expect(huecos).toEqual([]);
+    });
+
+    it('excluye horarios donde el alumno ya tiene clase y cuenta instructores libres', async () => {
+      mockHorasDisponibles(10);
+      // clasesDelDia: el alumno ya tiene clase 9-11; hay 2 instructores activos, uno ocupado toda la mañana.
+      prisma.clase.findMany.mockImplementation((args: any) => {
+        if ('academiaId' in args.where) {
+          return Promise.resolve([
+            {
+              instructorId: null,
+              alumnoId,
+              horaInicio: LUNES(9),
+              horaFin: LUNES(11),
+            },
+            {
+              instructorId: 'instructor-2',
+              alumnoId: 'otro-alumno',
+              horaInicio: LUNES(7),
+              horaFin: LUNES(18),
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+      prisma.instructor.findMany.mockResolvedValue([
+        { id: 'instructor-1' },
+        { id: 'instructor-2' },
+      ]);
+
+      // "ahora" muy en el pasado para no filtrar huecos por estar vencidos.
+      jest.useFakeTimers().setSystemTime(new Date(2020, 0, 1));
+
+      const huecos = await service.huecosDisponibles(
+        academiaId,
+        alumnoId,
+        LUNES(0),
+        60,
+      );
+
+      // Ningún hueco debería solapar 9-11 con el alumno.
+      expect(
+        huecos.some(
+          (h) =>
+            h.horaInicio.getTime() < LUNES(11).getTime() &&
+            h.horaFin.getTime() > LUNES(9).getTime(),
+        ),
+      ).toBe(false);
+      // Fuera de esa franja, solo instructor-1 está libre (instructor-2 ocupado todo el día) → 1 disponible.
+      const huecoFueraDeChoque = huecos.find(
+        (h) => h.horaInicio.getTime() === LUNES(7).getTime(),
+      );
+      expect(huecoFueraDeChoque?.instructoresDisponibles).toBe(1);
+    });
+
+    it('no ofrece horarios que ya pasaron', async () => {
+      mockHorasDisponibles(10);
+      prisma.instructor.findMany.mockResolvedValue([{ id: 'instructor-1' }]);
+
+      // "ahora" = mediodía del lunes de referencia: todo lo antes de las 12pm debe quedar excluido.
+      jest.useFakeTimers().setSystemTime(LUNES(12));
+
+      const huecos = await service.huecosDisponibles(
+        academiaId,
+        alumnoId,
+        LUNES(0),
+        60,
+      );
+
+      expect(
+        huecos.every((h) => h.horaInicio.getTime() >= LUNES(12).getTime()),
+      ).toBe(true);
+      expect(huecos.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('agendarRapido', () => {
+    const academiaId = 'academia-1';
+    const dtoBase = {
+      alumnoId: 'alumno-1',
+      horaInicio: LUNES(9).toISOString(),
+      horaFin: LUNES(11).toISOString(),
+    };
+
+    function mockSinChoqueDeAlumno() {
+      prisma.clase.findFirst.mockResolvedValue(null);
+    }
+
+    it('rechaza si el alumno no tiene plan contratado vigente', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([]);
+      prisma.clase.findMany.mockResolvedValue([]);
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(
+        'El alumno no tiene un plan contratado vigente',
+      );
+    });
+
+    it('rechaza si no le quedan suficientes horas disponibles', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([
+        { plan: { horasViaPublica: 1, horasCircuito: 0 } },
+      ]);
+      // Ya usó 1 hora de su 1 hora contratada → 0 disponibles, pide 2 horas.
+      prisma.clase.findMany.mockResolvedValue([
+        { horaInicio: LUNES(7), horaFin: LUNES(8) },
+      ]);
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(
+        /no tiene suficientes horas/,
+      );
+    });
+
+    it('rechaza si el alumno ya tiene una clase en ese horario', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([
+        { plan: { horasViaPublica: 10, horasCircuito: 0 } },
+      ]);
+      prisma.clase.findMany.mockImplementation((args: any) =>
+        Promise.resolve('instructorId' in args.where ? [] : []),
+      );
+      prisma.clase.findFirst.mockResolvedValue({ id: 'choque' });
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(
+        'El alumno ya tiene una clase en ese horario',
+      );
+    });
+
+    it('rechaza si no hay instructores activos', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([
+        { plan: { horasViaPublica: 10, horasCircuito: 0 } },
+      ]);
+      prisma.clase.findMany.mockResolvedValue([]);
+      mockSinChoqueDeAlumno();
+      prisma.instructor.findMany.mockResolvedValue([]);
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(
+        'No hay instructores activos en esta academia',
+      );
+    });
+
+    it('rechaza si todos los instructores están ocupados en ese horario', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([
+        { plan: { horasViaPublica: 10, horasCircuito: 0 } },
+      ]);
+      mockSinChoqueDeAlumno();
+      prisma.instructor.findMany.mockResolvedValue([{ id: 'instructor-1' }]);
+      prisma.clase.findMany.mockImplementation((args: any) =>
+        Promise.resolve(
+          'instructorId' in args.where
+            ? [{ instructorId: 'instructor-1' }]
+            : [],
+        ),
+      );
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(
+        'No hay instructores disponibles en ese horario',
+      );
+    });
+
+    it('asigna al instructor libre con menos clases esa semana (balanceo de carga)', async () => {
+      prisma.inscripcion.findMany.mockResolvedValue([
+        { plan: { horasViaPublica: 10, horasCircuito: 0 } },
+      ]);
+      mockSinChoqueDeAlumno();
+      prisma.instructor.findMany.mockResolvedValue([
+        { id: 'instructor-1' },
+        { id: 'instructor-2' },
+      ]);
+      prisma.clase.findMany.mockImplementation(
+        (args: any) => Promise.resolve('instructorId' in args.where ? [] : []), // ambos libres en ese horario
+      );
+      prisma.clase.groupBy.mockResolvedValue([
+        { instructorId: 'instructor-1', _count: { _all: 5 } },
+        { instructorId: 'instructor-2', _count: { _all: 1 } },
+      ]);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
+
+      await service.agendarRapido(academiaId, dtoBase);
+
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ instructorId: 'instructor-2' }),
+        }),
+      );
+    });
+  });
+
+  describe('update', () => {
+    const academiaId = 'academia-1';
+    const claseActual = {
+      id: 'clase-1',
+      academiaId,
+      alumnoId: 'alumno-1',
+      instructorId: 'instructor-1',
+      vehiculoId: 'vehiculo-1',
+      horaInicio: LUNES(9),
+      horaFin: LUNES(11),
+    };
+
+    it('lanza NotFoundException si la clase no existe', async () => {
+      prisma.clase.findUnique.mockResolvedValue(null);
+      await expect(
+        service.update('inexistente', academiaId, {}),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('lanza ForbiddenException si la clase es de otra academia', async () => {
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+      await expect(
+        service.update('clase-1', 'otra-academia', {}),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('no revalida traslapes si el horario no cambia', async () => {
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+      prisma.clase.update.mockResolvedValue({
+        ...claseActual,
+        notas: 'actualizada',
+      });
+
+      await service.update('clase-1', academiaId, { notas: 'actualizada' });
+
+      expect(prisma.clase.findFirst).not.toHaveBeenCalled();
+      expect(prisma.clase.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'clase-1' },
+          data: expect.objectContaining({ notas: 'actualizada' }),
+        }),
+      );
+    });
+
+    it('revalida traslapes (excluyendo la propia clase) si el horario cambia', async () => {
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.update.mockResolvedValue(claseActual);
+
+      const nuevoInicio = LUNES(10).toISOString();
+      const nuevoFin = LUNES(12).toISOString();
+      await service.update('clase-1', academiaId, {
+        horaInicio: nuevoInicio,
+        horaFin: nuevoFin,
+      });
+
+      expect(prisma.clase.findFirst).toHaveBeenCalledTimes(3); // instructor + alumno + vehículo
+      for (const llamada of prisma.clase.findFirst.mock.calls) {
+        expect(llamada[0].where.id).toEqual({ not: 'clase-1' });
+      }
+    });
+
+    it('rechaza si el nuevo horario se traslapa con otra clase', async () => {
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+      prisma.clase.findFirst.mockImplementation((args: any) =>
+        Promise.resolve('instructorId' in args.where ? { id: 'choque' } : null),
+      );
+
+      await expect(
+        service.update('clase-1', academiaId, {
+          horaInicio: LUNES(10).toISOString(),
+          horaFin: LUNES(12).toISOString(),
+        }),
+      ).rejects.toThrow('El instructor ya tiene una clase en ese horario');
+      expect(prisma.clase.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remove', () => {
+    it('cancela la clase en vez de borrarla', async () => {
+      prisma.clase.findUnique.mockResolvedValue({
+        id: 'clase-1',
+        academiaId: 'academia-1',
+      });
+      prisma.clase.update.mockResolvedValue({
+        id: 'clase-1',
+        estado: EstadoClase.CANCELADA,
+      });
+
+      await service.remove('clase-1', 'academia-1');
+
+      expect(prisma.clase.update).toHaveBeenCalledWith({
+        where: { id: 'clase-1' },
+        data: { estado: EstadoClase.CANCELADA },
+      });
+    });
+  });
+});
