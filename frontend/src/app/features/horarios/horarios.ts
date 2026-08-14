@@ -1,24 +1,15 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import { CalendarOptions, DateSelectArg, EventClickArg, EventContentArg, EventInput } from '@fullcalendar/core';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import esLocale from '@fullcalendar/core/locales/es';
 import { HorariosService } from '../../core/services/horarios.service';
-import { AlumnosService } from '../../core/services/alumnos.service';
-import { InstructoresService } from '../../core/services/instructores.service';
-import { VehiculosService } from '../../core/services/vehiculos.service';
-import { EvaluacionesService } from '../../core/services/evaluaciones.service';
 import { AuthService } from '../../core/services/auth.service';
-import { Clase, EstadoClase, TIPO_PRACTICA_LABEL, TipoPractica } from '../../core/models/clase.model';
-import { Alumno } from '../../core/models/alumno.model';
-import { Instructor } from '../../core/models/instructor.model';
-import { Vehiculo } from '../../core/models/vehiculo.model';
-import { NIVEL_LABEL, NivelEvaluacion } from '../../core/models/evaluacion.model';
+import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../core/models/clase.model';
 import { Rol } from '../../core/models/rol.enum';
+import { ClaseFormModal, ModoClaseForm } from './clase-form-modal/clase-form-modal';
 
 const COLOR_POR_ESTADO: Record<EstadoClase, string> = {
   [EstadoClase.PROGRAMADA]: '#0f1f4d', // azul marino Arcano
@@ -26,35 +17,6 @@ const COLOR_POR_ESTADO: Record<EstadoClase, string> = {
   [EstadoClase.CANCELADA]: '#adb5bd',
   [EstadoClase.NO_ASISTIO]: '#d64545',
 };
-
-export const ESTADOS_CLASE = [
-  { valor: EstadoClase.PROGRAMADA, etiqueta: 'Programada' },
-  { valor: EstadoClase.COMPLETADA, etiqueta: 'Completada' },
-  { valor: EstadoClase.NO_ASISTIO, etiqueta: 'No asistió' },
-  { valor: EstadoClase.CANCELADA, etiqueta: 'Cancelada' },
-];
-
-export const TIPOS_PRACTICA = Object.values(TipoPractica);
-export const NIVELES_EVALUACION = Object.values(NivelEvaluacion);
-
-type ModoFormulario = 'crear' | 'editar' | 'asistencia';
-
-interface ClaseFormData {
-  alumnoId: string;
-  instructorId: string;
-  vehiculoId: string; // '' = sin vehículo asignado
-  horaInicio: string; // valor de <input type="datetime-local">
-  horaFin: string;
-  tipoPractica: TipoPractica;
-  notas: string;
-  estado: EstadoClase;
-}
-
-/** Formatea un Date al formato que espera <input type="datetime-local">, en hora local. */
-function toDatetimeLocal(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 /**
  * Contenido de cada clase en el calendario: como siempre dura 2 horas hay espacio de sobra
@@ -85,35 +47,21 @@ function renderContenidoClase(arg: EventContentArg) {
 
 @Component({
   selector: 'app-horarios',
-  imports: [FullCalendarModule, DatePipe, FormsModule],
+  imports: [FullCalendarModule, DatePipe, ClaseFormModal],
   templateUrl: './horarios.html',
   styleUrl: './horarios.scss',
 })
-export class Horarios implements OnInit {
-  readonly Rol = Rol;
-  readonly EstadoClase = EstadoClase;
-  readonly estadosClase = ESTADOS_CLASE;
-  readonly tiposPractica = TIPOS_PRACTICA;
+export class Horarios {
+  // Solo se usa en la vista de detalle de solo lectura (rol ALUMNO)
   readonly tipoPracticaLabel = TIPO_PRACTICA_LABEL;
-  readonly nivelesEvaluacion = NIVELES_EVALUACION;
-  readonly nivelLabel = NIVEL_LABEL;
-
-  // Solo se usa en modo 'asistencia', al marcar una clase como Completada
-  evaluacion = { nivel: NivelEvaluacion.EN_PROGRESO, observaciones: '' };
 
   claseSeleccionada = signal<EventClickArg | null>(null); // detalle de solo lectura (rol ALUMNO)
 
   formAbierto = signal(false);
-  formModo = signal<ModoFormulario>('crear');
-  formGuardando = signal(false);
-  formError = signal<string | null>(null);
-  formData: ClaseFormData = this.formVacio();
-
-  alumnos = signal<Alumno[]>([]);
-  instructores = signal<Instructor[]>([]);
-  vehiculos = signal<Vehiculo[]>([]);
-
+  formModo = signal<ModoClaseForm>('crear');
   claseEditando = signal<Clase | null>(null);
+  horaInicioSugerida = signal<Date | null>(null);
+
   private rangoDesde = new Date();
   private rangoHasta = new Date();
 
@@ -153,20 +101,8 @@ export class Horarios implements OnInit {
 
   constructor(
     private horariosService: HorariosService,
-    private alumnosService: AlumnosService,
-    private instructoresService: InstructoresService,
-    private vehiculosService: VehiculosService,
-    private evaluacionesService: EvaluacionesService,
     public auth: AuthService,
   ) {}
-
-  ngOnInit(): void {
-    if (this.puedeGestionar()) {
-      this.alumnosService.listar().subscribe((data) => this.alumnos.set(data));
-      this.instructoresService.listar().subscribe((data) => this.instructores.set(data));
-      this.vehiculosService.listar().subscribe((data) => this.vehiculos.set(data));
-    }
-  }
 
   puedeGestionar(): boolean {
     const rol = this.auth.usuario()?.rol;
@@ -198,27 +134,14 @@ export class Horarios implements OnInit {
       calendarApi.unselect();
       return;
     }
-    this.abrirCrear(info.start, info.end);
+    this.abrirCrear(info.start);
     calendarApi.unselect();
   }
 
-  abrirCrear(inicio?: Date, fin?: Date) {
-    const start = inicio ?? this.proximaHoraRedonda();
-    const end = fin ?? new Date(start.getTime() + 60 * 60 * 1000); // por defecto, clase de 1 hora
-
+  abrirCrear(inicio?: Date) {
     this.claseEditando.set(null);
+    this.horaInicioSugerida.set(inicio ?? null);
     this.formModo.set('crear');
-    this.formData = {
-      alumnoId: '',
-      instructorId: '',
-      vehiculoId: '',
-      horaInicio: toDatetimeLocal(start),
-      horaFin: toDatetimeLocal(end),
-      tipoPractica: TipoPractica.VIA_PUBLICA,
-      notas: '',
-      estado: EstadoClase.PROGRAMADA,
-    };
-    this.formError.set(null);
     this.formAbierto.set(true);
   }
 
@@ -227,128 +150,21 @@ export class Horarios implements OnInit {
     const clase = info.event.extendedProps['clase'] as Clase;
 
     if (this.puedeGestionar()) {
-      this.abrirEditar(clase);
+      this.claseEditando.set(clase);
+      this.formModo.set('editar');
+      this.formAbierto.set(true);
     } else if (this.puedeMarcarAsistencia()) {
-      this.abrirAsistencia(clase);
+      this.claseEditando.set(clase);
+      this.formModo.set('asistencia');
+      this.formAbierto.set(true);
     } else {
       this.claseSeleccionada.set(info); // ALUMNO: solo lectura
     }
   }
 
-  private abrirEditar(clase: Clase) {
-    this.claseEditando.set(clase);
-    this.formModo.set('editar');
-    this.formData = {
-      alumnoId: clase.alumno.id,
-      instructorId: clase.instructor.id,
-      vehiculoId: clase.vehiculo?.id ?? '',
-      horaInicio: toDatetimeLocal(new Date(clase.horaInicio)),
-      horaFin: toDatetimeLocal(new Date(clase.horaFin)),
-      tipoPractica: clase.tipoPractica,
-      notas: clase.notas ?? '',
-      estado: clase.estado,
-    };
-    this.formError.set(null);
-    this.formAbierto.set(true);
-  }
-
-  private abrirAsistencia(clase: Clase) {
-    this.claseEditando.set(clase);
-    this.formModo.set('asistencia');
-    this.formData = {
-      alumnoId: clase.alumno.id,
-      instructorId: clase.instructor.id,
-      vehiculoId: clase.vehiculo?.id ?? '',
-      horaInicio: toDatetimeLocal(new Date(clase.horaInicio)),
-      horaFin: toDatetimeLocal(new Date(clase.horaFin)),
-      tipoPractica: clase.tipoPractica,
-      notas: clase.notas ?? '',
-      estado: clase.estado,
-    };
-    this.evaluacion = { nivel: NivelEvaluacion.EN_PROGRESO, observaciones: '' };
-    this.formError.set(null);
-    this.formAbierto.set(true);
-  }
-
-  guardar() {
-    this.formError.set(null);
-
-    const claseActual = this.claseEditando();
-
-    if (this.formModo() === 'asistencia' && claseActual) {
-      this.formGuardando.set(true);
-      this.horariosService.actualizar(claseActual.id, { estado: this.formData.estado, notas: this.formData.notas }).subscribe({
-        next: () => {
-          // La evaluación solo tiene sentido si la clase efectivamente se dictó
-          if (this.formData.estado === EstadoClase.COMPLETADA) {
-            this.evaluacionesService.guardar({ claseId: claseActual.id, ...this.evaluacion }).subscribe({
-              next: () => this.onGuardadoExitoso(),
-              // La clase ya se guardó bien; que falle solo la evaluación no debe verse como error total
-              error: () => this.onGuardadoExitoso(),
-            });
-          } else {
-            this.onGuardadoExitoso();
-          }
-        },
-        error: (err) => this.onErrorGuardado(err),
-      });
-      return;
-    }
-
-    const horaInicio = new Date(this.formData.horaInicio);
-    const horaFin = new Date(this.formData.horaFin);
-    if (isNaN(horaInicio.getTime()) || isNaN(horaFin.getTime()) || horaInicio >= horaFin) {
-      this.formError.set('Revisa las fechas: la hora de inicio debe ser antes que la de fin.');
-      return;
-    }
-    if (!this.formData.alumnoId || !this.formData.instructorId) {
-      this.formError.set('Selecciona alumno e instructor.');
-      return;
-    }
-
-    const payload = {
-      alumnoId: this.formData.alumnoId,
-      instructorId: this.formData.instructorId,
-      vehiculoId: this.formData.vehiculoId || undefined,
-      horaInicio: horaInicio.toISOString(),
-      horaFin: horaFin.toISOString(),
-      tipoPractica: this.formData.tipoPractica,
-      notas: this.formData.notas || undefined,
-    };
-
-    this.formGuardando.set(true);
-
-    if (this.formModo() === 'crear') {
-      this.horariosService
-        .crear(payload)
-        .subscribe({ next: () => this.onGuardadoExitoso(), error: (err) => this.onErrorGuardado(err) });
-    } else {
-      this.horariosService
-        .actualizar(claseActual!.id, { ...payload, estado: this.formData.estado })
-        .subscribe({ next: () => this.onGuardadoExitoso(), error: (err) => this.onErrorGuardado(err) });
-    }
-  }
-
-  cancelarClase() {
-    const claseActual = this.claseEditando();
-    if (!claseActual) return;
-    if (!confirm('¿Cancelar esta clase? El horario quedará libre.')) return;
-
-    this.formGuardando.set(true);
-    this.horariosService
-      .eliminar(claseActual.id)
-      .subscribe({ next: () => this.onGuardadoExitoso(), error: (err) => this.onErrorGuardado(err) });
-  }
-
-  private onGuardadoExitoso() {
-    this.formGuardando.set(false);
+  onFormGuardado() {
     this.formAbierto.set(false);
     this.cargarSemana();
-  }
-
-  private onErrorGuardado(err: HttpErrorResponse) {
-    this.formGuardando.set(false);
-    this.formError.set(err.error?.message ?? 'No se pudo guardar la clase.');
   }
 
   cerrarForm() {
@@ -357,25 +173,5 @@ export class Horarios implements OnInit {
 
   cerrarDetalle() {
     this.claseSeleccionada.set(null);
-  }
-
-  private proximaHoraRedonda(): Date {
-    const d = new Date();
-    d.setMinutes(d.getMinutes() < 30 ? 30 : 0, 0, 0);
-    if (d.getMinutes() === 0) d.setHours(d.getHours() + 1);
-    return d;
-  }
-
-  private formVacio(): ClaseFormData {
-    return {
-      alumnoId: '',
-      instructorId: '',
-      vehiculoId: '',
-      horaInicio: '',
-      horaFin: '',
-      tipoPractica: TipoPractica.VIA_PUBLICA,
-      notas: '',
-      estado: EstadoClase.PROGRAMADA,
-    };
   }
 }

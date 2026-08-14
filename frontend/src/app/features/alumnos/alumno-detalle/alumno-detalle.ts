@@ -1,29 +1,21 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { AlumnosService } from '../../../core/services/alumnos.service';
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { HorariosService } from '../../../core/services/horarios.service';
 import { EvaluacionesService } from '../../../core/services/evaluaciones.service';
 import { Alumno } from '../../../core/models/alumno.model';
 import { CATEGORIA_LABEL, ESTADO_PAGO_LABEL, Inscripcion } from '../../../core/models/inscripcion.model';
-import { Clase, EstadoClase, HuecoLibre, TIPO_PRACTICA_LABEL } from '../../../core/models/clase.model';
+import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../../core/models/clase.model';
 import { Evaluacion, NIVEL_ESTRELLAS, NIVEL_LABEL } from '../../../core/models/evaluacion.model';
+import { ClaseFormModal } from '../../horarios/clase-form-modal/clase-form-modal';
 
-/** "Hoy" en fecha local (yyyy-MM-dd) — ver nota de zona horaria en inscripciones.ts. */
-function hoyLocal(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-const DURACION_AGENDADO_HORAS = 2; // el botón de agendado rápido siempre reserva un bloque de 2h
+const DURACION_AGENDADO_HORAS = 2; // el botón de agendar clase siempre propone un bloque de 2h
 
 @Component({
   selector: 'app-alumno-detalle',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, RouterLink, ClaseFormModal],
   templateUrl: './alumno-detalle.html',
   styleUrl: './alumno-detalle.scss',
 })
@@ -49,16 +41,10 @@ export class AlumnoDetalle implements OnInit {
   });
   horasDisponibles = computed(() => Math.max(0, this.horasContratadas() - this.horasComprometidas()));
 
-  // Sin plan activo, o sin las 2h que reserva este botón: no se puede agendar
+  // Sin plan activo, o sin las 2h que se proponen por defecto al agendar: no se puede agendar
   puedeAgendar = computed(() => this.inscripcionActiva() !== null && this.horasDisponibles() >= DURACION_AGENDADO_HORAS);
 
-  // --- Agendado rápido (2 horas) ---
-  mostrarReserva = signal(false);
-  fechaBusqueda = hoyLocal();
-  huecos = signal<HuecoLibre[] | null>(null);
-  buscando = signal(false);
-  reservando = signal(false);
-  errorReserva = signal<string | null>(null);
+  mostrarForm = signal(false);
 
   private alumnoId = '';
 
@@ -106,53 +92,13 @@ export class AlumnoDetalle implements OnInit {
     });
   }
 
-  abrirReserva() {
+  abrirForm() {
     if (!this.puedeAgendar()) return; // el botón ya está disabled, esto es solo por si acaso
-    this.mostrarReserva.set(true);
-    this.errorReserva.set(null);
-    this.buscarHuecos();
+    this.mostrarForm.set(true);
   }
 
-  cerrarReserva() {
-    this.mostrarReserva.set(false);
-  }
-
-  buscarHuecos() {
-    this.buscando.set(true);
-    this.huecos.set(null);
-    this.errorReserva.set(null);
-
-    // Medianoche LOCAL del día elegido — evita el desfase de un día que da toISOString() en UTC
-    const [anio, mes, dia] = this.fechaBusqueda.split('-').map(Number);
-    const fechaLocal = new Date(anio, mes - 1, dia);
-
-    this.horariosService.huecos(this.alumnoId, fechaLocal, 120).subscribe({
-      next: (data) => {
-        this.buscando.set(false);
-        this.huecos.set(data);
-      },
-      error: () => {
-        this.buscando.set(false);
-        this.errorReserva.set('No se pudieron cargar los horarios disponibles.');
-      },
-    });
-  }
-
-  reservar(hueco: HuecoLibre) {
-    this.reservando.set(true);
-    this.errorReserva.set(null);
-
-    this.horariosService.agendarRapido({ alumnoId: this.alumnoId, horaInicio: hueco.horaInicio, horaFin: hueco.horaFin }).subscribe({
-      next: () => {
-        this.reservando.set(false);
-        this.mostrarReserva.set(false);
-        this.cargarClases();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.reservando.set(false);
-        this.errorReserva.set(err.error?.message ?? 'No se pudo agendar la clase.');
-        this.buscarHuecos(); // por si otro usuario tomó ese hueco justo ahora
-      },
-    });
+  onFormGuardado() {
+    this.mostrarForm.set(false);
+    this.cargarClases();
   }
 }

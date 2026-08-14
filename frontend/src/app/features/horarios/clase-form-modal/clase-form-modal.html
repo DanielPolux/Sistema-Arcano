@@ -1,0 +1,140 @@
+<div class="overlay" (click)="cerrar()">
+  <form class="form-modal" (click)="$event.stopPropagation()" (ngSubmit)="guardar()">
+    <h2>
+      @switch (modo) {
+        @case ('crear') {
+          Nueva clase
+        }
+        @case ('editar') {
+          Editar clase
+        }
+        @default {
+          Marcar asistencia
+        }
+      }
+    </h2>
+
+    @if (modo === 'asistencia') {
+      <!-- El instructor solo marca asistencia; no reprograma la clase -->
+      <p class="solo-lectura"><strong>Alumno:</strong> {{ clase?.alumno?.nombre }}</p>
+      <p class="solo-lectura">
+        <strong>Horario:</strong> {{ clase?.horaInicio | date: 'short' }} – {{ clase?.horaFin | date: 'shortTime' }}
+      </p>
+      <p class="solo-lectura"><strong>Práctica:</strong> {{ tipoPracticaLabel[formData.tipoPractica] }}</p>
+    } @else {
+      <label>
+        Alumno
+        @if (alumnoFijo) {
+          <input type="text" [value]="alumnoFijo.nombre" disabled />
+        } @else {
+          <select name="alumnoId" [(ngModel)]="formData.alumnoId" required>
+            <option value="" disabled>Selecciona un alumno</option>
+            @for (a of alumnos(); track a.id) {
+              <option [value]="a.id">{{ a.nombre }}</option>
+            }
+          </select>
+        }
+      </label>
+
+      <label>
+        Instructor
+        <select name="instructorId" [(ngModel)]="formData.instructorId" required>
+          <option value="" disabled>Selecciona un instructor</option>
+          @for (i of instructores(); track i.id) {
+            <option [value]="i.id">{{ i.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Vehículo (opcional)
+        <select name="vehiculoId" [(ngModel)]="formData.vehiculoId">
+          <option value="">Sin asignar</option>
+          @for (v of vehiculos(); track v.id) {
+            <option [value]="v.id">{{ v.placa }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Tipo de práctica
+        <select name="tipoPractica" [(ngModel)]="formData.tipoPractica">
+          @for (t of tiposPractica; track t) {
+            <option [value]="t">{{ tipoPracticaLabel[t] }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Inicio
+        <input
+          type="datetime-local"
+          name="horaInicio"
+          [(ngModel)]="formData.horaInicio"
+          (change)="onHoraInicioChange()"
+          required
+        />
+      </label>
+      <label>
+        Fin
+        <input type="datetime-local" name="horaFin" [(ngModel)]="formData.horaFin" required />
+        <span class="ayuda-campo">Se propone un turno de 2 horas al elegir el inicio; puedes ajustarlo.</span>
+      </label>
+    }
+
+    @if (modo !== 'crear') {
+      <label>
+        Estado
+        <select name="estado" [(ngModel)]="formData.estado">
+          @for (e of estadosClase; track e.valor) {
+            <option [value]="e.valor">{{ e.etiqueta }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    @if (modo === 'asistencia' && formData.estado === EstadoClase.COMPLETADA) {
+      <label>
+        Nivel del alumno en esta clase
+        <select name="nivelEvaluacion" [(ngModel)]="evaluacion.nivel">
+          @for (n of nivelesEvaluacion; track n) {
+            <option [value]="n">{{ nivelLabel[n] }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Observaciones de la evaluación
+        <textarea
+          name="observacionesEvaluacion"
+          rows="2"
+          [(ngModel)]="evaluacion.observaciones"
+          placeholder="Buen manejo de embrague, mejorar giros..."
+        ></textarea>
+      </label>
+    }
+
+    <label>
+      Notas
+      <textarea name="notas" rows="2" [(ngModel)]="formData.notas"></textarea>
+    </label>
+
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+
+    <div class="acciones">
+      @if (modo !== 'crear') {
+        <button type="button" class="btn-peligro" (click)="cancelarClase()" [disabled]="guardando()">
+          Cancelar clase
+        </button>
+      }
+      <div class="acciones-derecha">
+        <button type="button" (click)="cerrar()" [disabled]="guardando()">Cerrar</button>
+        <button type="submit" class="btn-primario" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </form>
+</div>

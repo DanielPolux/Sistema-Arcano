@@ -13,7 +13,7 @@
               ? 'El alumno no tiene suficientes horas disponibles en su plan'
               : ''
         "
-        (click)="abrirReserva()"
+        (click)="abrirForm()"
       >
         + Agendar clase (2h)
       </button>
@@ -129,43 +129,8 @@
       </table>
     </section>
 
-    @if (mostrarReserva()) {
-      <div class="overlay" (click)="cerrarReserva()">
-        <div class="panel-reserva" (click)="$event.stopPropagation()">
-          <h2>Agendar clase de 2 horas</h2>
-          <p class="ayuda">El instructor se asigna automáticamente entre los disponibles en ese horario.</p>
-
-          <label>
-            Fecha
-            <input type="date" [(ngModel)]="fechaBusqueda" (ngModelChange)="buscarHuecos()" />
-          </label>
-
-          @if (buscando()) {
-            <p class="ayuda">Buscando horarios libres...</p>
-          } @else if (huecos(); as lista) {
-            @if (lista.length === 0) {
-              <p class="ayuda">No hay horarios de 2 horas libres ese día.</p>
-            } @else {
-              <ul class="lista-huecos">
-                @for (h of lista; track h.horaInicio) {
-                  <li>
-                    <button type="button" [disabled]="reservando()" (click)="reservar(h)">
-                      {{ h.horaInicio | date: 'shortTime' }} - {{ h.horaFin | date: 'shortTime' }}
-                      <span class="disponibles">{{ h.instructoresDisponibles }} instructor(es) libre(s)</span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          }
-
-          @if (errorReserva()) {
-            <p class="error">{{ errorReserva() }}</p>
-          }
-
-          <button type="button" class="cerrar" (click)="cerrarReserva()">Cerrar</button>
-        </div>
-      </div>
+    @if (mostrarForm()) {
+      <app-clase-form-modal modo="crear" [alumnoFijo]="a" (guardado)="onFormGuardado()" (cerrado)="mostrarForm.set(false)" />
     }
   }
 </div>
