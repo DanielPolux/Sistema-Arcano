@@ -1,0 +1,41 @@
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
+import { AgendarRapido, Clase, CreateClase, HuecoLibre } from '../models/clase.model';
+
+@Injectable({ providedIn: 'root' })
+export class HorariosService {
+  private base = `${environment.apiUrl}/horarios`;
+
+  constructor(private http: HttpClient) {}
+
+  /** Trae todas las clases entre dos fechas (usado por la vista de calendario semanal). */
+  semana(desde: Date, hasta: Date, alumnoId?: string) {
+    return this.http.get<Clase[]>(`${this.base}/semana`, {
+      params: { desde: desde.toISOString(), hasta: hasta.toISOString(), ...(alumnoId ? { alumnoId } : {}) },
+    });
+  }
+
+  crear(dto: CreateClase) {
+    return this.http.post<Clase>(this.base, dto);
+  }
+
+  actualizar(id: string, dto: Partial<CreateClase> & { estado?: string }) {
+    return this.http.patch<Clase>(`${this.base}/${id}`, dto);
+  }
+
+  eliminar(id: string) {
+    return this.http.delete(`${this.base}/${id}`);
+  }
+
+  /** Bloques libres de `duracionMinutos` para un alumno en el día de `fecha` (medianoche local). */
+  huecos(alumnoId: string, fecha: Date, duracionMinutos = 120) {
+    return this.http.get<HuecoLibre[]>(`${this.base}/huecos`, {
+      params: { alumnoId, fecha: fecha.toISOString(), duracionMinutos: String(duracionMinutos) },
+    });
+  }
+
+  agendarRapido(dto: AgendarRapido) {
+    return this.http.post<Clase>(`${this.base}/agendar-rapido`, dto);
+  }
+}

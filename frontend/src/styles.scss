@@ -1,0 +1,61 @@
+/* Paleta de marca: Arcano — Academia de Conductores (azul marino / dorado / rojo).
+   TODO cuando haya más academias: mover estos tokens a variables por tenant
+   (Academia.colorPrimario, etc.) en vez de dejarlos fijos aquí. */
+:root {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-border: #e0e2e7;
+  --color-text: #1f2430;
+  --color-text-muted: #6b7280;
+
+  --color-primary: #0f1f4d; /* azul marino Arcano */
+  --color-primary-hover: #0a1636;
+  --color-accent: #f5b400; /* dorado Arcano */
+  --color-accent-hover: #d99c00;
+  --color-danger: #d91023; /* rojo Arcano */
+
+  --color-sidebar-bg: #0c1a42;
+  --color-sidebar-bg-alt: #101f52;
+  --color-sidebar-text: #e7ebf5;
+  --color-sidebar-text-muted: #97a3c9;
+  --color-sidebar-active-bg: #f5b400;
+  --color-sidebar-active-text: #0c1a42;
+
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+a {
+  color: var(--color-primary);
+}

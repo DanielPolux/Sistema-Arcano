@@ -1,0 +1,8 @@
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Cada subproyecto (backend/, frontend/) trae su propio .gitignore
+# para node_modules, dist, .env, etc.

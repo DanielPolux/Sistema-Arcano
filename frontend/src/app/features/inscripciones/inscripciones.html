@@ -1,0 +1,137 @@
+<div class="inscripciones-page">
+  <header>
+    <h1>Inscripciones</h1>
+    <button (click)="mostrarForm() ? mostrarForm.set(false) : abrirForm()">
+      {{ mostrarForm() ? 'Cancelar' : '+ Nueva inscripción' }}
+    </button>
+  </header>
+
+  @if (mostrarForm()) {
+    <form class="ficha" (ngSubmit)="crear()">
+      <section>
+        <h2>Datos del curso</h2>
+
+        <label class="col-2">
+          Alumno
+          <select name="alumnoId" [(ngModel)]="nuevo.alumnoId" required>
+            <option value="" disabled>Selecciona un alumno</option>
+            @for (a of alumnos(); track a.id) {
+              <option [value]="a.id">{{ a.nombre }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="col-2 categorias">
+          <span class="etiqueta">Categoría</span>
+          <div class="opciones">
+            @for (c of categorias; track c) {
+              <label class="radio">
+                <input type="radio" name="categoria" [value]="c" [(ngModel)]="nuevo.categoria" />
+                {{ categoriaLabel[c] }}
+              </label>
+            }
+          </div>
+        </div>
+
+        <label class="col-2">
+          Plan contratado
+          <select name="planId" [(ngModel)]="nuevo.planId" (ngModelChange)="onPlanChange()" required>
+            <option value="" disabled>Selecciona un plan</option>
+            @for (p of planes(); track p.id) {
+              <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Fecha de inicio
+          <input type="date" name="fechaInicio" [(ngModel)]="nuevo.fechaInicio" required />
+        </label>
+      </section>
+
+      <section>
+        <h2>Datos administrativos</h2>
+
+        <label>
+          Monto (S/)
+          <input type="number" name="monto" min="0" step="0.01" [(ngModel)]="nuevo.monto" />
+        </label>
+
+        <label>
+          Forma de pago
+          <select name="formaPago" [(ngModel)]="nuevo.formaPago">
+            @for (f of formasPago; track f) {
+              <option [value]="f">{{ formaPagoLabel[f] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Estado de pago
+          <select name="estadoPago" [(ngModel)]="nuevo.estadoPago">
+            @for (e of estadosPago; track e) {
+              <option [value]="e">{{ estadoPagoLabel[e] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Fecha de pago
+          <input type="date" name="fechaPago" [(ngModel)]="nuevo.fechaPago" />
+        </label>
+
+        <label class="col-2">
+          Notas
+          <textarea name="notas" rows="2" [(ngModel)]="nuevo.notas"></textarea>
+        </label>
+      </section>
+
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      }
+
+      <button type="submit" class="guardar" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando...' : 'Guardar inscripción' }}
+      </button>
+    </form>
+  }
+
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Alumno</th>
+          <th>Plan</th>
+          <th>Categoría</th>
+          <th>Monto</th>
+          <th>Pago</th>
+          <th>Estado</th>
+          <th>Inicio</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of inscripciones(); track i.id) {
+          <tr>
+            <td>{{ i.alumno.nombre }}</td>
+            <td>{{ i.plan.nombre }}</td>
+            <td>{{ categoriaLabel[i.categoria] }}</td>
+            <td>{{ formatoMonto(i.monto) }}</td>
+            <td>{{ formaPagoLabel[i.formaPago] }}</td>
+            <td>
+              <span class="badge" [class]="'estado-' + i.estadoPago.toLowerCase()">
+                {{ estadoPagoLabel[i.estadoPago] }}
+              </span>
+            </td>
+            <!-- 'UTC' fuerza a leer los componentes de fecha tal cual se guardaron (medianoche UTC),
+                 sin que la zona horaria del navegador la recorra un día hacia atrás/adelante. -->
+            <td>{{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7">Sin inscripciones registradas todavía.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

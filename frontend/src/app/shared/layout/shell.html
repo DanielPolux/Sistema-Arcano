@@ -1,0 +1,43 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/assets/logo-arcano.jpg" alt="Arcano — Academia de Conductores" />
+    </div>
+
+    <nav>
+      @if (auth.usuario()?.rol === Rol.SUPER_ADMIN || auth.usuario()?.rol === Rol.ADMIN_ACADEMIA) {
+        <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      }
+
+      <a routerLink="/horarios" routerLinkActive="active">Horarios</a>
+
+      @if (auth.usuario()?.rol !== Rol.ALUMNO) {
+        <a routerLink="/alumnos" routerLinkActive="active">Alumnos</a>
+        <a routerLink="/instructores" routerLinkActive="active">Instructores</a>
+        <a routerLink="/evaluaciones" routerLinkActive="active">Evaluaciones</a>
+      }
+
+      @if (auth.usuario()?.rol === Rol.SUPER_ADMIN || auth.usuario()?.rol === Rol.ADMIN_ACADEMIA) {
+        <a routerLink="/inscripciones" routerLinkActive="active">Inscripciones</a>
+        <a routerLink="/planes" routerLinkActive="active">Planes</a>
+        <a routerLink="/reportes" routerLinkActive="active">Reportes</a>
+      }
+    </nav>
+
+    <div class="promo">
+      <p class="promo-titulo">Tu camino<br />seguro</p>
+    </div>
+
+    <div class="usuario">
+      <div class="usuario-nombre">{{ auth.usuario()?.nombre }}</div>
+      <div class="usuario-rol">{{ auth.usuario()?.rol }}</div>
+      <button (click)="logout()">Cerrar sesión</button>
+    </div>
+
+    <p class="pie">Academia de Conductores Arcano © {{ anioActual }}</p>
+  </aside>
+
+  <main class="contenido">
+    <router-outlet />
+  </main>
+</div>

@@ -1,0 +1,44 @@
+<div class="evaluaciones-page">
+  <header>
+    <h1>Evaluaciones</h1>
+    <p>Desempeño registrado por los instructores al completar cada clase.</p>
+  </header>
+
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Alumno</th>
+          <th>Instructor</th>
+          <th>Fecha</th>
+          <th>Práctica</th>
+          <th>Nivel</th>
+          <th>Observaciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of evaluaciones(); track e.id) {
+          <tr>
+            <td>{{ e.clase.alumno.nombre }}</td>
+            <td>{{ e.clase.instructor.nombre }}</td>
+            <td>{{ e.clase.horaInicio | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ tipoPracticaLabel[e.clase.tipoPractica] }}</td>
+            <td>
+              <span class="estrellas" [title]="nivelLabel[e.nivel]">
+                @for (n of estrellasMax; track n) {
+                  <span [class.llena]="n <= nivelEstrellas[e.nivel]">★</span>
+                }
+              </span>
+              <span class="nivel-texto">{{ nivelLabel[e.nivel] }}</span>
+            </td>
+            <td>{{ e.observaciones || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">Sin evaluaciones registradas todavía.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

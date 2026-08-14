@@ -1,0 +1,143 @@
+# Sistema Arcano — Gestión de academia de manejo
+
+Sistema web multi-tenant para **Arcano — Academia de Conductores** (Cusco, Perú), pensado para
+escalar a otras academias del mismo dueño. Login por roles, registro de alumnos, planes e
+inscripciones, programación de horarios (calendario semanal lunes-sábado 7am-6pm) con agendado
+rápido y auto-asignación de instructor, evaluaciones por clase, y reportes/dashboard con datos
+reales.
+
+## Stack
+
+- **Backend:** NestJS + Prisma + PostgreSQL + JWT (Passport)
+- **Frontend:** Angular 22 standalone (zoneless) + FullCalendar
+- **Branding:** paleta azul marino / dorado / rojo de Arcano, logo real integrado
+
+## Estructura
+
+```
+Sistema-Arcano/
+├── Archivos/    Mockups y logo originales que mandó el cliente (referencia)
+├── backend/     API NestJS (puerto 3000, prefijo /api)
+└── frontend/    App Angular (puerto 4200)
+```
+
+## Roles
+
+| Rol | Alcance |
+|---|---|
+| `SUPER_ADMIN` | Dueño. Ve y administra todas las academias (pasa cualquier guard de rol). |
+| `ADMIN_ACADEMIA` | Administra su propia academia: alumnos, instructores, planes, inscripciones, horarios, evaluaciones, reportes. |
+| `INSTRUCTOR` | Ve alumnos/instructores/evaluaciones de su academia, su propio horario; marca asistencia y evalúa **solo sus propias clases**. |
+| `ALUMNO` | Ve únicamente su propio horario (solo lectura). |
+
+## Puesta en marcha
+
+### 1. Base de datos
+
+```bash
+docker run --name arcano-db -e POSTGRES_PASSWORD=arcano -e POSTGRES_DB=arcano -p 5432:5432 -d postgres
+```
+
+(O `npx prisma dev` desde `backend/` si no quieres usar Docker.)
+
+### 2. Backend
+
+```bash
+cd backend
+npm install
+npm run prisma:migrate      # aplica todas las migraciones
+npm run prisma:seed         # crea un SUPER_ADMIN y una academia demo
+npm run start:dev           # http://localhost:3000/api
+```
+
+Usuarios de prueba creados por el seed (contraseña `admin123`):
+
+- `dueno@arcano.com` — SUPER_ADMIN
+- `admin@arcano.com` — ADMIN_ACADEMIA de "Autoescuela Demo"
+
+Para probar el flujo de instructor (marcar asistencia + evaluar), hay que crear un `Usuario` con
+`rol: INSTRUCTOR` y vincularlo a un `Instructor` existente vía `usuarioId` — no hay UI para esto
+todavía, se hizo a mano con un script de una sola vez durante el desarrollo (ver historial).
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm install
+npm start                   # http://localhost:4200
+```
+
+Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environment.development.ts`).
+
+## Módulos
+
+| Módulo | Qué hace |
+|---|---|
+| **Dashboard** | Landing de `ADMIN_ACADEMIA`/`SUPER_ADMIN`. KPIs (alumnos/instructores activos, clases hoy/semana), ingresos por estado de pago, horas dictadas este mes vs. contratadas. |
+| **Horarios** | Calendario semanal (lunes-sábado, 7am-6pm). Crear clase clickeando un hueco, editar, marcar asistencia + evaluar (instructor), cancelar. Valida traslapes de instructor/alumno/vehículo y horario laboral. |
+| **Alumnos** | Lista + alta. Cada nombre lleva a su **ficha**: datos, plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que muestra huecos libres y asigna instructor automáticamente (balanceando carga semanal). Deshabilitado si no hay plan vigente con horas disponibles. |
+| **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. |
+| **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
+| **Inscripciones** | Alumno + plan + categoría de licencia (A-I / A-IIb / Recategorización) + monto + forma/estado de pago. El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
+| **Evaluaciones** | El instructor califica cada clase al marcarla "Completada": nivel (Inicio / En progreso / Dominado, 3 estrellas) + observaciones. Se ve en la pestaña Evaluaciones y en la ficha del alumno. |
+| **Reportes** | Horas por instructor y ocupación semanal, por rango de fechas. |
+
+## Modelo de datos (resumen)
+
+`Academia` (tenant) → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`.
+`Clase` → `Evaluacion` (1 a 1, la llena el instructor). `Inscripcion` referencia `Alumno` + `Plan`
+(no instructor: eso vive en `Clase.instructorId`, que varía por disponibilidad).
+
+Ver `backend/prisma/schema.prisma` para el detalle completo.
+
+## Decisiones y "gotchas" importantes
+
+- **Zoneless Angular:** este scaffold de Angular 22 se generó **sin `zone.js`**. Cualquier estado
+  que deba reflejarse en la UI después de una respuesta HTTP async **debe** ser un `signal()`, no
+  un campo de clase plano — si no, la vista no se entera del cambio (nos mordió una vez con el
+  calendario).
+- **Fechas y zona horaria:** varias veces nos topamos con que `toISOString().slice(0,10)` o
+  `new Date("yyyy-mm-dd")` interpretan la fecha en UTC y se corren un día en la noche hora Perú
+  (UTC-5). La convención en este proyecto es: construir `Date` locales a mano
+  (`new Date(año, mes-1, día)`) para "hoy" y para parsear `<input type="date">`, y usar
+  `DatePipe` con el argumento `'UTC'` cuando se muestra una fecha-sin-hora que ya se guardó como
+  medianoche UTC. Ver `hoyLocal()` en `inscripciones.ts` y `alumno-detalle.ts`.
+- **Prisma en Windows:** con el backend corriendo, `prisma migrate dev` / `prisma generate` fallan
+  con `EPERM` porque el proceso tiene el motor de Prisma bloqueado. Hay que parar
+  `npm run start:dev` antes de migrar (buscar el proceso que escucha el puerto 3000 y matarlo).
+- **Prisma 7 vs 6:** el scaffold inicial trajo Prisma 7 (cliente ESM con `import.meta.url`,
+  incompatible con el CommonJS de Nest sin fricción). Se bajó a Prisma 6.19 (`prisma-client-js`
+  clásico) a propósito — no actualizar a Prisma 7 sin revisar esa incompatibilidad primero.
+- **Multi-tenant:** casi todo servicio del backend recibe `academiaId: string | null` — `null`
+  significa "sin filtrar" y solo debería llegar así para `SUPER_ADMIN`.
+
+## Pendiente / próximos pasos sugeridos
+
+1. **Vehículos** — el backend ya tiene el módulo completo (CRUD, roles), pero no existe pantalla
+   en el frontend todavía.
+2. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
+   sumar la segunda academia, mover esto a campos configurables en `Academia`
+   (`logoUrl`, `colorPrimario`, etc.) y cargarlos dinámicamente.
+3. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
+   endpoints; falta el selector en el frontend para que el dueño navegue entre sus academias.
+4. **Limpieza de `Alumno.horasContratadas` / `horasTomadas`** — quedaron obsoletos desde que
+   `Inscripcion` + `Plan` son la fuente real de horas contratadas/disponibles. Siguen en el
+   schema y en la tabla de Alumnos, pero ya no alimentan ningún cálculo real.
+5. **UI para vincular un `Usuario` a un `Instructor`** — hoy se hace a mano (no hay pantalla).
+6. **Tests automatizados y CI** — no hay ninguno todavía.
+7. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
+   DB en Supabase/Railway).
+
+## Comandos útiles
+
+```bash
+# Backend
+npm run start:dev        # servidor con recarga en caliente
+npm run prisma:migrate   # nueva migración (para el server antes de correr esto)
+npm run prisma:studio    # explorador visual de la base de datos
+npm run prisma:seed      # re-seedear usuarios base
+
+# Docker
+docker start arcano-db   # levantar Postgres si ya existe el contenedor
+docker stop arcano-db    # apagarlo
+```

@@ -1,0 +1,53 @@
+<div class="dashboard-page">
+  <header>
+    <h1>Dashboard</h1>
+    <p>Resumen de la academia</p>
+  </header>
+
+  <section class="kpi-row">
+    @for (t of tiles(); track t.label) {
+      <div class="stat-tile">
+        <span class="valor">{{ t.value }}</span>
+        <span class="etiqueta">{{ t.label }}</span>
+      </div>
+    }
+  </section>
+
+  @if (resumen(); as r) {
+    <section class="paneles">
+      <div class="panel">
+        <h2>Ingresos de inscripciones activas</h2>
+        <ul class="chips">
+          <li class="chip chip-good">
+            <span class="icono" aria-hidden="true">✓</span>
+            <span class="texto">Pagado</span>
+            <span class="monto">{{ formatoMonto(r.ingresos.pagado) }}</span>
+          </li>
+          <li class="chip chip-warning">
+            <span class="icono" aria-hidden="true">◐</span>
+            <span class="texto">Parcial</span>
+            <span class="monto">{{ formatoMonto(r.ingresos.parcial) }}</span>
+          </li>
+          <li class="chip chip-critical">
+            <span class="icono" aria-hidden="true">!</span>
+            <span class="texto">Pendiente</span>
+            <span class="monto">{{ formatoMonto(r.ingresos.pendiente) }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <h2>Horas dictadas este mes</h2>
+        <div class="meter" role="meter" [attr.aria-valuenow]="porcentajeHoras()" aria-valuemin="0" aria-valuemax="100">
+          <div class="meter-track">
+            <div class="meter-fill" [style.width.%]="porcentajeHoras()"></div>
+          </div>
+          <p class="meter-detalle">
+            {{ r.horas.realizadasMes }} de {{ r.horas.contratadas }} horas contratadas activas
+            <strong>({{ porcentajeHoras() }}%)</strong>
+          </p>
+        </div>
+      </div>
+    </section>
+  }
+</div>

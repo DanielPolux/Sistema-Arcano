@@ -1,0 +1,126 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Multi-tenant management system for **Arcano — Academia de Conductores** (a driving school in
+Cusco, Perú), built to later be reused by other academias owned by the same client. NestJS +
+Prisma + PostgreSQL API, Angular 22 (standalone, zoneless) + FullCalendar frontend. See
+`README.md` for the full module list, roles table, and setup instructions — this file only
+covers what's needed to work productively in the code.
+
+## Commands
+
+Postgres must be running before any Prisma command or backend start:
+```bash
+docker run --name arcano-db -e POSTGRES_PASSWORD=arcano -e POSTGRES_DB=arcano -p 5432:5432 -d postgres
+# or, once created: docker start arcano-db
+```
+
+### Backend (`backend/`)
+```bash
+npm run start:dev        # dev server with watch, http://localhost:3000/api
+npm run build             # nest build
+npm run lint               # eslint --fix
+npm run test               # jest unit tests
+npm run test:e2e           # jest e2e (test/*.e2e-spec.ts)
+npx jest path/to/file.spec.ts   # run a single test file
+npm run prisma:migrate     # create + apply a migration (stop start:dev first, see below)
+npm run prisma:seed        # re-seed base users (dueno@arcano.com / admin@arcano.com, pass admin123)
+npm run prisma:studio      # visual DB browser
+```
+
+### Frontend (`frontend/`)
+```bash
+npm start                  # ng serve, http://localhost:4200
+npm run build               # ng build
+npm test                    # ng test (vitest)
+```
+
+### Windows gotcha: Prisma + running server
+`prisma migrate dev` / `prisma generate` fail with `EPERM` if `start:dev` is still running,
+because Nest holds a lock on the Prisma query engine DLL. Find and kill the process listening on
+port 3000 before migrating, then restart `start:dev` afterward.
+
+## Architecture
+
+### Multi-tenancy
+Every domain table hangs off `Academia` via `academiaId`. Backend service methods take
+`academiaId: string | null` — `null` means "don't filter" and must only ever be passed for
+`SUPER_ADMIN` (who can see across academias); every other role resolves a concrete `academiaId`
+from the JWT before calling the service. There's no middleware doing this automatically — it's
+explicit in every controller, by design, so it's easy to audit.
+
+### Auth / roles
+JWT payload (`JwtPayload`, in `backend/src/common/jwt-payload.interface.ts`) carries
+`{ sub, email, nombre, rol, academiaId }`. Roles: `SUPER_ADMIN`, `ADMIN_ACADEMIA`, `INSTRUCTOR`,
+`ALUMNO`. `JwtAuthGuard` + `RolesGuard` + `@Roles(...)` gate controllers; `RolesGuard` always lets
+`SUPER_ADMIN` through regardless of the roles listed. `INSTRUCTOR` and `ALUMNO` are further
+scoped to their *own* records where relevant (e.g. an instructor can only evaluate/mark
+attendance on their own `Clase`s, resolved by looking up `Instructor.usuarioId === user.sub`; an
+alumno's own horario is resolved the same way via `Alumno.usuarioId`). There's no UI yet to link
+a `Usuario` to an `Instructor` — it's done directly via Prisma when needed.
+
+### Backend module shape
+Each domain entity is its own Nest module under `backend/src/<entity>/`: `dto/create-*.dto.ts`,
+`dto/update-*.dto.ts` (usually `PartialType(OmitType(CreateDto, ['academiaId']))`), `*.service.ts`,
+`*.controller.ts`, `*.module.ts`. Controllers own the role gating and academiaId resolution;
+services take an already-resolved `academiaId` and do the Prisma calls. Follow this shape for any
+new entity rather than nesting logic inside an existing module.
+
+### Core data model
+`Academia` → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`.
+`Clase` → `Evaluacion` (1:1, filled in by the instructor when marking a class `COMPLETADA`).
+`Inscripcion` links `Alumno` + `Plan` (categoría, monto, forma/estado de pago) but **not**
+instructor — instructor assignment lives on `Clase.instructorId` because it varies per class by
+availability, not per enrollment. `Alumno.horasContratadas` / `horasTomadas` are legacy fields no
+longer used by any real calculation — hours-available logic is derived live from active
+`Inscripcion.plan` hours minus `COMPLETADA`/`PROGRAMADA` `Clase` durations (see
+`HorariosService.calcularHorasDisponibles` and mirrored in `alumno-detalle.ts`). Full schema in
+`backend/prisma/schema.prisma`.
+
+### Horarios (scheduling) — the core domain logic
+`HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file:
+business-hours validation (Mon–Sat 7am–6pm — see `validarHorarioLaboral`), overlap checks for
+instructor/alumno/vehículo, `huecosDisponibles` (free-slot search for the quick-booking flow) and
+`agendarRapido` (auto-assigns the least-loaded free instructor for a given slot, without the
+caller picking one). Both `huecosDisponibles` and `agendarRapido` refuse to act if the alumno has
+no active plan or no remaining contracted hours (`calcularHorasDisponibles`). The general
+`create`/`update` endpoints (used by the admin calendar UI) do **not** enforce the hours-available
+check — that's intentional, so admins can still book outside the plan on purpose; only the
+quick-booking flow enforces it.
+
+### Frontend conventions
+- **Zoneless — no `zone.js`.** Any component state that must update the view after an async
+  callback (HTTP response, etc.) has to be a `signal()`, never a plain class field — a plain field
+  mutation won't trigger change detection. This bit us once with the FullCalendar options object;
+  it's now `calendarOptions = signal<CalendarOptions>(...)`, updated via `.update()`.
+- Feature folders under `frontend/src/app/features/<name>/` follow `*.ts` + `*.html` + `*.scss`,
+  standalone components, constructor-injected services, `FormsModule` + `[(ngModel)]` (not
+  reactive forms). `core/services/*.service.ts` wrap `HttpClient` per entity; `core/models/*.model.ts`
+  hold the matching TS interfaces/enums (kept in sync with the Prisma enums by hand — there's no
+  codegen).
+- Role-based route access: `roleGuard([...roles])` in `core/guards/role.guard.ts`, applied per
+  route in `app.routes.ts`; `SUPER_ADMIN` always passes. Sidebar links in
+  `shared/layout/shell.html` are separately conditioned on `auth.usuario()?.rol` — keep both in
+  sync when adding a role-gated page.
+- **Dates:** `toISOString().slice(0,10)` / `new Date("yyyy-mm-dd")` parse as UTC and land on the
+  wrong calendar day in the evening in Perú (UTC-5). Build local dates manually
+  (`new Date(año, mes-1, día)`) and read them back with Angular's `DatePipe` using the `'UTC'`
+  timezone argument when displaying a date-only value that was stored as UTC midnight. See
+  `hoyLocal()` in `inscripciones.ts` / `alumno-detalle.ts` for the pattern.
+
+### Prisma version pin
+Deliberately on **Prisma 6.19** (`prisma-client-js` generator, classic CommonJS client in
+`node_modules/@prisma/client`) — not Prisma 7. The scaffolding tool defaults to Prisma 7, whose
+new client is ESM-only (`import.meta.url`) and needs a driver adapter, which fights Nest's default
+CommonJS build. Don't run `npx prisma generate`/upgrade past major version 6 without addressing
+that first.
+
+## Branding
+
+Arcano's navy/gold/red palette and logo are hardcoded in `frontend/src/styles.scss` (CSS custom
+properties) and `frontend/public/assets/logo-arcano.jpg` — not yet driven by `Academia` fields.
+When a second academia is onboarded, this needs to move to per-tenant config (see README's
+pending-work list).

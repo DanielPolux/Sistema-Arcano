@@ -1,0 +1,90 @@
+<div class="planes-page">
+  <header>
+    <h1>Planes</h1>
+    <button (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+      {{ mostrarForm() ? 'Cancelar' : '+ Nuevo plan' }}
+    </button>
+  </header>
+
+  @if (mostrarForm()) {
+    <form class="form-card" (ngSubmit)="guardar()">
+      <label class="col-2">
+        Nombre
+        <input name="nombre" [(ngModel)]="form.nombre" required placeholder="Plan Básico" />
+      </label>
+
+      <label class="col-2">
+        Descripción
+        <input name="descripcion" [(ngModel)]="form.descripcion" />
+      </label>
+
+      <label>
+        Horas vía pública
+        <input name="horasViaPublica" type="number" min="0" [(ngModel)]="form.horasViaPublica" />
+      </label>
+
+      <label>
+        Horas circuito
+        <input name="horasCircuito" type="number" min="0" [(ngModel)]="form.horasCircuito" />
+      </label>
+
+      <label>
+        Precio (S/)
+        <input name="precio" type="number" min="0" step="0.01" [(ngModel)]="form.precio" />
+      </label>
+
+      <label class="col-2">
+        Servicios incluidos (uno por línea)
+        <textarea
+          name="serviciosTexto"
+          rows="4"
+          [(ngModel)]="form.serviciosTexto"
+          placeholder="Evaluación previa al examen MTC&#10;Vehículo con doble comando&#10;Soporte en trámite de brevete"
+        ></textarea>
+      </label>
+
+      <button type="submit" class="col-2">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+    </form>
+  }
+
+  <div class="planes-grid">
+    @for (p of planes(); track p.id) {
+      <article class="plan-card" [class.inactivo]="!p.activo">
+        <div class="encabezado">
+          <h2>{{ p.nombre }}</h2>
+          @if (!p.activo) {
+            <span class="etiqueta-inactivo">Inactivo</span>
+          }
+        </div>
+
+        @if (p.descripcion) {
+          <p class="descripcion">{{ p.descripcion }}</p>
+        }
+
+        <div class="horas">
+          <span>{{ p.totalHoras }} horas totales</span>
+          <span class="detalle">{{ p.horasViaPublica }} vía pública · {{ p.horasCircuito }} circuito</span>
+        </div>
+
+        <div class="precio">{{ formatoPrecio(p.precio) }}</div>
+
+        @if (p.serviciosIncluidos.length) {
+          <ul class="servicios">
+            @for (s of p.serviciosIncluidos; track s) {
+              <li>{{ s }}</li>
+            }
+          </ul>
+        }
+
+        <div class="acciones">
+          <button type="button" (click)="abrirEdicion(p)">Editar</button>
+          <button type="button" class="secundario" (click)="alternarActivo(p)">
+            {{ p.activo ? 'Desactivar' : 'Reactivar' }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p class="vacio">Sin planes registrados todavía.</p>
+    }
+  </div>
+</div>

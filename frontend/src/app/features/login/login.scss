@@ -1,0 +1,81 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  background: radial-gradient(circle at top, var(--color-sidebar-bg-alt), var(--color-primary) 70%);
+}
+
+.login-card {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 2rem;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  box-shadow: 0 20px 45px rgb(0 0 0 / 35%);
+
+  .logo {
+    width: 100%;
+    max-width: 220px;
+    margin: 0 auto;
+  }
+
+  .subtitulo {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+
+  input {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+  }
+
+  .error {
+    color: var(--color-danger);
+    font-size: 0.85rem;
+    margin: 0;
+  }
+
+  button {
+    margin-top: 0.5rem;
+    padding: 0.6rem;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--color-accent);
+    color: var(--color-primary);
+    font-weight: 800;
+
+    &:hover {
+      background: var(--color-accent-hover);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  .eslogan {
+    margin: 0.25rem 0 0;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--color-primary);
+    text-transform: uppercase;
+  }
+}

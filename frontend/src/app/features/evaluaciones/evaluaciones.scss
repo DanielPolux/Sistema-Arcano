@@ -1,0 +1,55 @@
+header {
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 0 0 0.2rem;
+    font-size: 1.4rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+}
+
+.tabla-wrap {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.85rem;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: 600;
+    background: var(--color-bg);
+  }
+}
+
+.estrellas {
+  color: var(--color-border);
+  letter-spacing: 1px;
+  margin-right: 0.4rem;
+
+  .llena {
+    color: var(--color-accent);
+  }
+}
+
+.nivel-texto {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}

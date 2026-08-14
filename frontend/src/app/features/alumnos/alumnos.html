@@ -1,0 +1,55 @@
+<div class="alumnos-page">
+  <header>
+    <h1>Alumnos</h1>
+    <button (click)="mostrarForm.set(!mostrarForm())">
+      {{ mostrarForm() ? 'Cancelar' : '+ Nuevo alumno' }}
+    </button>
+  </header>
+
+  @if (mostrarForm()) {
+    <form class="form-card" (ngSubmit)="crear()">
+      <label>
+        Nombre
+        <input name="nombre" [(ngModel)]="nuevo.nombre" required />
+      </label>
+      <label>
+        Teléfono
+        <input name="telefono" [(ngModel)]="nuevo.telefono" />
+      </label>
+      <label>
+        Correo
+        <input name="email" type="email" [(ngModel)]="nuevo.email" />
+      </label>
+      <label>
+        Horas contratadas
+        <input name="horasContratadas" type="number" min="0" [(ngModel)]="nuevo.horasContratadas" />
+      </label>
+      <button type="submit">Guardar</button>
+    </form>
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Teléfono</th>
+        <th>Correo</th>
+        <th>Horas</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (a of alumnos(); track a.id) {
+        <tr>
+          <td><a [routerLink]="['/alumnos', a.id]">{{ a.nombre }}</a></td>
+          <td>{{ a.telefono || '—' }}</td>
+          <td>{{ a.email || '—' }}</td>
+          <td>{{ a.horasTomadas }} / {{ a.horasContratadas }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4">Sin alumnos registrados todavía.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

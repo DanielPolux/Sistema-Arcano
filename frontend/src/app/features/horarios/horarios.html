@@ -1,0 +1,160 @@
+<div class="horarios-page">
+  <header>
+    <div>
+      <h1>Horario semanal</h1>
+      <p>Lunes a sábado, 7:00am – 6:00pm. Selecciona un espacio libre para agendar una clase.</p>
+    </div>
+    @if (puedeGestionar()) {
+      <button (click)="abrirCrear()">+ Nueva clase</button>
+    }
+  </header>
+
+  <div class="calendario-wrap">
+    <full-calendar [options]="calendarOptions()" />
+  </div>
+
+  <!-- Detalle de solo lectura (rol ALUMNO) -->
+  @if (claseSeleccionada(); as info) {
+    <div class="detalle-overlay" (click)="cerrarDetalle()">
+      <div class="detalle-card" (click)="$event.stopPropagation()">
+        <h2>{{ info.event.title }}</h2>
+        <p><strong>Inicio:</strong> {{ info.event.start | date: 'short' }}</p>
+        <p><strong>Fin:</strong> {{ info.event.end | date: 'short' }}</p>
+        <p><strong>Estado:</strong> {{ info.event.extendedProps['clase'].estado }}</p>
+        <p><strong>Práctica:</strong> {{ $any(tipoPracticaLabel)[info.event.extendedProps['clase'].tipoPractica] }}</p>
+        @if (info.event.extendedProps['clase'].vehiculo) {
+          <p><strong>Vehículo:</strong> {{ info.event.extendedProps['clase'].vehiculo.placa }}</p>
+        }
+        <button (click)="cerrarDetalle()">Cerrar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Formulario de creación / edición / asistencia -->
+  @if (formAbierto()) {
+    <div class="detalle-overlay" (click)="cerrarForm()">
+      <form class="form-modal" (click)="$event.stopPropagation()" (ngSubmit)="guardar()">
+        <h2>
+          @switch (formModo()) {
+            @case ('crear') {
+              Nueva clase
+            }
+            @case ('editar') {
+              Editar clase
+            }
+            @default {
+              Marcar asistencia
+            }
+          }
+        </h2>
+
+        @if (formModo() === 'asistencia') {
+          <!-- El instructor solo marca asistencia; no reprograma la clase -->
+          <p class="solo-lectura"><strong>Alumno:</strong> {{ claseEditando()?.alumno?.nombre }}</p>
+          <p class="solo-lectura"><strong>Horario:</strong> {{ claseEditando()?.horaInicio | date: 'short' }} – {{ claseEditando()?.horaFin | date: 'shortTime' }}</p>
+          <p class="solo-lectura"><strong>Práctica:</strong> {{ tipoPracticaLabel[formData.tipoPractica] }}</p>
+        } @else {
+          <label>
+            Alumno
+            <select name="alumnoId" [(ngModel)]="formData.alumnoId" required>
+              <option value="" disabled>Selecciona un alumno</option>
+              @for (a of alumnos(); track a.id) {
+                <option [value]="a.id">{{ a.nombre }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Instructor
+            <select name="instructorId" [(ngModel)]="formData.instructorId" required>
+              <option value="" disabled>Selecciona un instructor</option>
+              @for (i of instructores(); track i.id) {
+                <option [value]="i.id">{{ i.nombre }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Vehículo (opcional)
+            <select name="vehiculoId" [(ngModel)]="formData.vehiculoId">
+              <option value="">Sin asignar</option>
+              @for (v of vehiculos(); track v.id) {
+                <option [value]="v.id">{{ v.placa }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Tipo de práctica
+            <select name="tipoPractica" [(ngModel)]="formData.tipoPractica">
+              @for (t of tiposPractica; track t) {
+                <option [value]="t">{{ tipoPracticaLabel[t] }}</option>
+              }
+            </select>
+          </label>
+
+          <div class="fila-doble">
+            <label>
+              Inicio
+              <input type="datetime-local" name="horaInicio" [(ngModel)]="formData.horaInicio" required />
+            </label>
+            <label>
+              Fin
+              <input type="datetime-local" name="horaFin" [(ngModel)]="formData.horaFin" required />
+            </label>
+          </div>
+        }
+
+        @if (formModo() !== 'crear') {
+          <label>
+            Estado
+            <select name="estado" [(ngModel)]="formData.estado">
+              @for (e of estadosClase; track e.valor) {
+                <option [value]="e.valor">{{ e.etiqueta }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (formModo() === 'asistencia' && formData.estado === EstadoClase.COMPLETADA) {
+          <label>
+            Nivel del alumno en esta clase
+            <select name="nivelEvaluacion" [(ngModel)]="evaluacion.nivel">
+              @for (n of nivelesEvaluacion; track n) {
+                <option [value]="n">{{ nivelLabel[n] }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Observaciones de la evaluación
+            <textarea name="observacionesEvaluacion" rows="2" [(ngModel)]="evaluacion.observaciones" placeholder="Buen manejo de embrague, mejorar giros..."></textarea>
+          </label>
+        }
+
+        <label>
+          Notas
+          <textarea name="notas" rows="2" [(ngModel)]="formData.notas"></textarea>
+        </label>
+
+        @if (formError()) {
+          <p class="error">{{ formError() }}</p>
+        }
+
+        <div class="acciones">
+          @if (formModo() !== 'crear') {
+            <button type="button" class="btn-peligro" (click)="cancelarClase()" [disabled]="formGuardando()">
+              Cancelar clase
+            </button>
+          }
+          <div class="acciones-derecha">
+            <button type="button" (click)="cerrarForm()" [disabled]="formGuardando()">Cerrar</button>
+            <button type="submit" class="btn-primario" [disabled]="formGuardando()">
+              {{ formGuardando() ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  }
+</div>

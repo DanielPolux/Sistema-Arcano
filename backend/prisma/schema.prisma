@@ -1,0 +1,270 @@
+// Prisma schema — Sistema Arcano (gestión de academias de manejo)
+// Modelo multi-tenant: todo cuelga de Academia vía academiaId,
+// excepto SUPER_ADMIN que puede ver todas las academias.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  SUPER_ADMIN // dueño, ve todas las academias
+  ADMIN_ACADEMIA // administra una sola academia
+  INSTRUCTOR // chofer/instructor
+  ALUMNO
+}
+
+enum EstadoClase {
+  PROGRAMADA
+  COMPLETADA
+  CANCELADA
+  NO_ASISTIO
+}
+
+// Categorías de licencia de conducir en Perú que maneja la academia.
+enum CategoriaLicencia {
+  A_I
+  A_IIB
+  RECATEGORIZACION
+}
+
+enum FormaPago {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA
+  YAPE
+  PLIN
+}
+
+enum EstadoPago {
+  PENDIENTE
+  PARCIAL
+  PAGADO
+}
+
+enum TipoPractica {
+  VIA_PUBLICA
+  CIRCUITO
+}
+
+// Nivel de desempeño del alumno en una clase — 3 niveles, no estrellas genéricas de 1-5.
+enum NivelEvaluacion {
+  INICIO
+  EN_PROGRESO
+  DOMINADO
+}
+
+model Academia {
+  id        String   @id @default(cuid())
+  nombre    String
+  direccion String?
+  telefono  String?
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  usuarios      Usuario[]
+  alumnos       Alumno[]
+  instructores  Instructor[]
+  vehiculos     Vehiculo[]
+  clases        Clase[]
+  planes        Plan[]
+  inscripciones Inscripcion[]
+
+  @@map("academias")
+}
+
+model Usuario {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  nombre       String
+  rol          Rol
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // null solo para SUPER_ADMIN, que no pertenece a una sola academia
+  academiaId String?
+  academia   Academia? @relation(fields: [academiaId], references: [id])
+
+  // vínculo opcional 1-1 cuando el usuario es el login de un alumno o instructor
+  alumno     Alumno?
+  instructor Instructor?
+
+  @@index([academiaId])
+  @@map("usuarios")
+}
+
+model Alumno {
+  id               String   @id @default(cuid())
+  nombre           String
+  telefono         String?
+  email            String?
+  documentoId      String? // INE / licencia
+  horasContratadas Int      @default(0)
+  horasTomadas     Int      @default(0)
+  activo           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  usuarioId String?  @unique
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id])
+
+  clases        Clase[]
+  inscripciones Inscripcion[]
+
+  @@index([academiaId])
+  @@map("alumnos")
+}
+
+model Instructor {
+  id        String   @id @default(cuid())
+  nombre    String
+  telefono  String?
+  email     String?
+  licencia  String?
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  usuarioId String?  @unique
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id])
+
+  vehiculos Vehiculo[]
+  clases    Clase[]
+
+  @@index([academiaId])
+  @@map("instructores")
+}
+
+model Vehiculo {
+  id          String   @id @default(cuid())
+  placa       String
+  marca       String?
+  modelo      String?
+  transmision String? // manual | automatico
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  instructorId String?
+  instructor   Instructor? @relation(fields: [instructorId], references: [id])
+
+  clases Clase[]
+
+  @@index([academiaId])
+  @@map("vehiculos")
+}
+
+model Clase {
+  id           String       @id @default(cuid())
+  horaInicio   DateTime
+  horaFin      DateTime
+  estado       EstadoClase  @default(PROGRAMADA)
+  tipoPractica TipoPractica @default(VIA_PUBLICA)
+  notas        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  alumnoId String
+  alumno   Alumno @relation(fields: [alumnoId], references: [id])
+
+  instructorId String
+  instructor   Instructor @relation(fields: [instructorId], references: [id])
+
+  vehiculoId String?
+  vehiculo   Vehiculo? @relation(fields: [vehiculoId], references: [id])
+
+  evaluacion Evaluacion?
+
+  @@index([academiaId, horaInicio])
+  @@index([instructorId, horaInicio])
+  @@map("clases")
+}
+
+// Evaluación del desempeño del alumno en una clase concreta — 1 a 1 con Clase,
+// la registra el instructor al marcarla como completada.
+model Evaluacion {
+  id            String          @id @default(cuid())
+  nivel         NivelEvaluacion
+  observaciones String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  claseId String @unique
+  clase   Clase  @relation(fields: [claseId], references: [id])
+
+  @@map("evaluaciones")
+}
+
+// Catálogo de planes que ofrece cada academia (ej. "Plan Básico — 10 horas").
+// La inscripción de un alumno referenciará un Plan (se agrega en un paso posterior).
+model Plan {
+  id                 String   @id @default(cuid())
+  nombre             String // "Plan Básico"
+  descripcion        String?
+  horasViaPublica    Int      @default(0)
+  horasCircuito      Int      @default(0)
+  precio             Decimal  @db.Decimal(10, 2) // en soles (S/)
+  serviciosIncluidos String[] // checklist: "Evaluación previa al examen MTC", etc.
+  activo             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  inscripciones Inscripcion[]
+
+  @@index([academiaId])
+  @@map("planes")
+}
+
+// Ficha de inscripción: conecta a un alumno con el plan que contrató, el monto
+// acordado y el estado de pago. Reemplaza el `horasContratadas` suelto de Alumno
+// como fuente de verdad de "qué compró y cuánto ha avanzado".
+// El instructor NO se fija aquí: se asigna por clase (Clase.instructorId) porque
+// varía según disponibilidad, no queda atado a toda la inscripción.
+model Inscripcion {
+  id          String            @id @default(cuid())
+  categoria   CategoriaLicencia
+  fechaInicio DateTime
+  monto       Decimal           @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
+  formaPago   FormaPago
+  estadoPago  EstadoPago        @default(PENDIENTE)
+  fechaPago   DateTime?
+  notas       String?
+  activo      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  alumnoId String
+  alumno   Alumno @relation(fields: [alumnoId], references: [id])
+
+  planId String
+  plan   Plan   @relation(fields: [planId], references: [id])
+
+  @@index([academiaId])
+  @@index([alumnoId])
+  @@map("inscripciones")
+}

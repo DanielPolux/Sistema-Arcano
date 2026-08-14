@@ -1,0 +1,96 @@
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Rol } from '@prisma/client';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../common/jwt-payload.interface';
+import { PrismaService } from '../prisma/prisma.service';
+import { HorariosService } from './horarios.service';
+import { CreateClaseDto } from './dto/create-clase.dto';
+import { UpdateClaseDto } from './dto/update-clase.dto';
+import { AgendarRapidoDto } from './dto/agendar-rapido.dto';
+
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('horarios')
+export class HorariosController {
+  constructor(
+    private service: HorariosService,
+    private prisma: PrismaService,
+  ) {}
+
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Post()
+  create(@Body() dto: CreateClaseDto, @CurrentUser() user: JwtPayload) {
+    if (user.rol === Rol.ADMIN_ACADEMIA) dto.academiaId = user.academiaId!;
+    return this.service.create(dto);
+  }
+
+  // Agendado rápido desde la ficha del alumno: sin elegir instructor, se auto-asigna
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Post('agendar-rapido')
+  agendarRapido(@Body() dto: AgendarRapidoDto, @CurrentUser() user: JwtPayload) {
+    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : dto.academiaId;
+    if (!academiaId) throw new ForbiddenException('academiaId requerido');
+    return this.service.agendarRapido(academiaId, dto);
+  }
+
+  // Bloques libres de N minutos para un alumno en un día — alimenta el agendado rápido
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Get('huecos')
+  huecos(
+    @CurrentUser() user: JwtPayload,
+    @Query('alumnoId') alumnoId: string,
+    @Query('fecha') fecha: string,
+    @Query('duracionMinutos') duracionMinutos = '120',
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    if (!academiaId) throw new ForbiddenException('academiaId requerido');
+    return this.service.huecosDisponibles(academiaId, alumnoId, new Date(fecha), Number(duracionMinutos));
+  }
+
+  // Vista principal del calendario semanal (grilla lun-sáb, 7am-6pm) que consume el frontend
+  @Get('semana')
+  async findSemana(
+    @CurrentUser() user: JwtPayload,
+    @Query('desde') desde: string,
+    @Query('hasta') hasta: string,
+    @Query('instructorId') instructorId?: string,
+    @Query('alumnoId') alumnoId?: string,
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    let academiaId: string | null = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
+    let alumnoFiltro = alumnoId;
+
+    // Un alumno solo puede ver su propio horario, nunca el de otros
+    if (user.rol === Rol.ALUMNO) {
+      const alumno = await this.prisma.alumno.findUnique({ where: { usuarioId: user.sub } });
+      if (!alumno) throw new ForbiddenException('No hay un alumno vinculado a este usuario');
+      alumnoFiltro = alumno.id;
+    }
+
+    return this.service.findSemana(academiaId, new Date(desde), new Date(hasta), {
+      instructorId,
+      alumnoId: alumnoFiltro,
+    });
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.service.findOne(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+  }
+
+  // Admin agenda/reprograma; instructor puede marcar asistencia (estado) de sus propias clases
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateClaseDto, @CurrentUser() user: JwtPayload) {
+    return this.service.update(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  }
+
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.service.remove(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+  }
+}

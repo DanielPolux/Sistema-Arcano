@@ -1,0 +1,171 @@
+<div class="detalle-page">
+  <a class="volver" routerLink="/alumnos">← Volver a alumnos</a>
+
+  @if (alumno(); as a) {
+    <header>
+      <h1>{{ a.nombre }}</h1>
+      <button
+        [disabled]="!puedeAgendar()"
+        [title]="
+          !inscripcionActiva()
+            ? 'El alumno no tiene un plan contratado vigente'
+            : !puedeAgendar()
+              ? 'El alumno no tiene suficientes horas disponibles en su plan'
+              : ''
+        "
+        (click)="abrirReserva()"
+      >
+        + Agendar clase (2h)
+      </button>
+    </header>
+
+    @if (inscripcionActiva() && !puedeAgendar()) {
+      <p class="aviso">Sin horas disponibles en el plan contratado — no se puede agendar una clase nueva.</p>
+    } @else if (!inscripcionActiva()) {
+      <p class="aviso">Este alumno no tiene un plan contratado vigente — registra una inscripción para poder agendarle clases.</p>
+    }
+
+    <section class="tarjetas">
+      <div class="tarjeta">
+        <h2>Datos del alumno</h2>
+        <dl>
+          <dt>Teléfono</dt>
+          <dd>{{ a.telefono || '—' }}</dd>
+          <dt>Correo</dt>
+          <dd>{{ a.email || '—' }}</dd>
+          <dt>DNI / documento</dt>
+          <dd>{{ a.documentoId || '—' }}</dd>
+        </dl>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Plan contratado</h2>
+        @if (inscripcionActiva(); as i) {
+          <dl>
+            <dt>Plan</dt>
+            <dd>{{ i.plan.nombre }}</dd>
+            <dt>Categoría</dt>
+            <dd>{{ categoriaLabel[i.categoria] }}</dd>
+            <dt>Estado de pago</dt>
+            <dd>
+              <span class="badge" [class]="'estado-' + i.estadoPago.toLowerCase()">
+                {{ estadoPagoLabel[i.estadoPago] }}
+              </span>
+            </dd>
+          </dl>
+          <div class="horas-progreso">
+            <div class="meter-track">
+              <div
+                class="meter-fill"
+                [style.width.%]="horasContratadas() ? (horasRealizadas() / horasContratadas()) * 100 : 0"
+              ></div>
+            </div>
+            <p>{{ horasRealizadas() }} de {{ horasContratadas() }} horas realizadas</p>
+            <p class="disponibles-texto">{{ horasDisponibles() }} horas disponibles para agendar</p>
+          </div>
+        } @else {
+          <p class="vacio">Sin inscripción activa.</p>
+        }
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Próximas clases</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Instructor</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of proximasClases(); track c.id) {
+            <tr>
+              <td>{{ c.horaInicio | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ c.horaInicio | date: 'shortTime' }} - {{ c.horaFin | date: 'shortTime' }}</td>
+              <td>{{ c.instructor.nombre }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3">Sin clases programadas.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Evaluaciones</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Práctica</th>
+            <th>Nivel</th>
+            <th>Observaciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of evaluaciones(); track e.id) {
+            <tr>
+              <td>{{ e.clase.horaInicio | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ tipoPracticaLabel[e.clase.tipoPractica] }}</td>
+              <td>
+                <span class="estrellas" [title]="nivelLabel[e.nivel]">
+                  @for (n of estrellasMax; track n) {
+                    <span [class.llena]="n <= nivelEstrellas[e.nivel]">★</span>
+                  }
+                </span>
+              </td>
+              <td>{{ e.observaciones || '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">Sin evaluaciones registradas todavía.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    @if (mostrarReserva()) {
+      <div class="overlay" (click)="cerrarReserva()">
+        <div class="panel-reserva" (click)="$event.stopPropagation()">
+          <h2>Agendar clase de 2 horas</h2>
+          <p class="ayuda">El instructor se asigna automáticamente entre los disponibles en ese horario.</p>
+
+          <label>
+            Fecha
+            <input type="date" [(ngModel)]="fechaBusqueda" (ngModelChange)="buscarHuecos()" />
+          </label>
+
+          @if (buscando()) {
+            <p class="ayuda">Buscando horarios libres...</p>
+          } @else if (huecos(); as lista) {
+            @if (lista.length === 0) {
+              <p class="ayuda">No hay horarios de 2 horas libres ese día.</p>
+            } @else {
+              <ul class="lista-huecos">
+                @for (h of lista; track h.horaInicio) {
+                  <li>
+                    <button type="button" [disabled]="reservando()" (click)="reservar(h)">
+                      {{ h.horaInicio | date: 'shortTime' }} - {{ h.horaFin | date: 'shortTime' }}
+                      <span class="disponibles">{{ h.instructoresDisponibles }} instructor(es) libre(s)</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (errorReserva()) {
+            <p class="error">{{ errorReserva() }}</p>
+          }
+
+          <button type="button" class="cerrar" (click)="cerrarReserva()">Cerrar</button>
+        </div>
+      </div>
+    }
+  }
+</div>

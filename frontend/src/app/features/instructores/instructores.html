@@ -1,0 +1,72 @@
+<div class="instructores-page">
+  <header>
+    <h1>Instructores</h1>
+    @if (puedeGestionar()) {
+      <button (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+        {{ mostrarForm() ? 'Cancelar' : '+ Nuevo instructor' }}
+      </button>
+    }
+  </header>
+
+  @if (mostrarForm()) {
+    <form class="form-card" (ngSubmit)="guardar()">
+      <label>
+        Nombre
+        <input name="nombre" [(ngModel)]="form.nombre" required />
+      </label>
+      <label>
+        Teléfono
+        <input name="telefono" [(ngModel)]="form.telefono" />
+      </label>
+      <label>
+        Correo
+        <input name="email" type="email" [(ngModel)]="form.email" />
+      </label>
+      <label>
+        Licencia
+        <input name="licencia" [(ngModel)]="form.licencia" />
+      </label>
+      <button type="submit">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+    </form>
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Teléfono</th>
+        <th>Correo</th>
+        <th>Licencia</th>
+        <th>Estado</th>
+        @if (puedeGestionar()) {
+          <th></th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (i of instructores(); track i.id) {
+        <tr [class.inactivo]="!i.activo">
+          <td>{{ i.nombre }}</td>
+          <td>{{ i.telefono || '—' }}</td>
+          <td>{{ i.email || '—' }}</td>
+          <td>{{ i.licencia || '—' }}</td>
+          <td>
+            <span class="badge" [class.badge-inactivo]="!i.activo">{{ i.activo ? 'Activo' : 'Inactivo' }}</span>
+          </td>
+          @if (puedeGestionar()) {
+            <td class="acciones">
+              <button type="button" (click)="abrirEdicion(i)">Editar</button>
+              <button type="button" class="secundario" (click)="alternarActivo(i)">
+                {{ i.activo ? 'Desactivar' : 'Reactivar' }}
+              </button>
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td [attr.colspan]="puedeGestionar() ? 6 : 5">Sin instructores registrados todavía.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

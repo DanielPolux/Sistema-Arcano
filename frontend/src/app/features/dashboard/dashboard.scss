@@ -1,0 +1,143 @@
+header {
+  margin-bottom: 1.25rem;
+
+  h1 {
+    margin: 0 0 0.2rem;
+    font-size: 1.4rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-tile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  .valor {
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    line-height: 1;
+  }
+
+  .etiqueta {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+  }
+}
+
+.paneles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+
+  h2 {
+    margin: 0 0 1rem;
+    font-size: 0.95rem;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+  font-weight: 600;
+
+  .icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 55%);
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .texto {
+    flex: 1;
+  }
+
+  .monto {
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Colores validados como par texto/fondo (WCAG >= 3:1), reutilizados de los badges de Inscripciones
+  &.chip-good {
+    background: #d7f5df;
+    color: #1c7a3c;
+  }
+
+  &.chip-warning {
+    background: #fff2cc;
+    color: #8a6300;
+  }
+
+  &.chip-critical {
+    background: #fde3e3;
+    color: #b32323;
+  }
+}
+
+.meter-track {
+  height: 14px;
+  border-radius: 999px;
+  background: #e4e7f2; // tinte claro del mismo azul marino de marca
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
+  transition: width 0.3s ease;
+}
+
+.meter-detalle {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-primary);
+  }
+}

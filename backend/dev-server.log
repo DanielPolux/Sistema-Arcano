@@ -1,0 +1,91 @@
+
+> backend@0.0.1 start:dev
+> nest start --watch
+
+[2J[3J[H[[90m9:45:45 p. m.[0m] Starting compilation in watch mode...
+
+[[90m9:45:50 p. m.[0m] Found 0 errors. Watching for file changes.
+
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +17ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPassportModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +8ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +5ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJwtModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAcademiasModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAlumnosModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInstructoresModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mVehiculosModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mReportesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPlanesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInscripcionesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHorariosModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEvaluacionesModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUsuariosModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/api}:[39m[38;5;3m +4ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/api/auth}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/auth/me, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAcademiasController {/api/academias}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/academias, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/academias, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/academias/:id, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/academias/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/academias/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUsuariosController {/api/usuarios}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/usuarios, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/usuarios, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/usuarios/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/usuarios/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/usuarios/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAlumnosController {/api/alumnos}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/alumnos, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/alumnos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/alumnos/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/alumnos/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/alumnos/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInstructoresController {/api/instructores}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores/:id/horas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/instructores/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mVehiculosController {/api/vehiculos}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/vehiculos, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/vehiculos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/vehiculos/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/vehiculos/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/vehiculos/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHorariosController {/api/horarios}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/agendar-rapido, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/huecos, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/semana, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/horarios/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mReportesController {/api/reportes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/reportes/resumen, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/reportes/horas-instructores, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/reportes/ocupacion-semanal, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPlanesController {/api/planes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/planes, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/planes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/planes/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/planes/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/planes/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInscripcionesController {/api/inscripciones}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/inscripciones, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/inscripciones, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/inscripciones/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/inscripciones/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/inscripciones/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mEvaluacionesController {/api/evaluaciones}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/evaluaciones, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/evaluaciones, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 33656  - [39m13/08/2026, 9:45:51 p. m. [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +24ms[39m
