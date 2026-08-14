@@ -29,8 +29,9 @@ export class HorariosService {
     return this.http.patch<Clase>(`${this.base}/${id}`, dto);
   }
 
+  // El backend cancela en vez de borrar y devuelve la clase actualizada (estado CANCELADA).
   eliminar(id: string) {
-    return this.http.delete(`${this.base}/${id}`);
+    return this.http.delete<Clase>(`${this.base}/${id}`);
   }
 
   /** Bloques libres de `duracionMinutos` para un alumno en el día de `fecha` (medianoche local). */

@@ -47,7 +47,7 @@
       [modo]="formModo()"
       [clase]="claseEditando()"
       [horaInicioSugerida]="horaInicioSugerida()"
-      (guardado)="onFormGuardado()"
+      (guardado)="onFormGuardado($event)"
       (cerrado)="cerrarForm()"
     />
   }

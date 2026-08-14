@@ -70,7 +70,9 @@ export class ClaseFormModal implements OnInit {
   @Input() alumnoFijo: Alumno | null = null; // fija y bloquea el alumno (desde la ficha del alumno)
   @Input() horaInicioSugerida: Date | null = null; // prellenar al crear (p. ej. clic en el calendario)
 
-  @Output() guardado = new EventEmitter<void>();
+  // Emite la clase ya creada/actualizada/cancelada, para que quien la use pueda pintarla
+  // de inmediato sin tener que volver a pedir todo el rango al backend.
+  @Output() guardado = new EventEmitter<Clase>();
   @Output() cerrado = new EventEmitter<void>();
 
   readonly EstadoClase = EstadoClase;
@@ -143,16 +145,16 @@ export class ClaseFormModal implements OnInit {
       const claseId = this.clase.id;
       this.guardando.set(true);
       this.horariosService.actualizar(claseId, { estado: this.formData.estado, notas: this.formData.notas }).subscribe({
-        next: () => {
+        next: (clase) => {
           // La evaluación solo tiene sentido si la clase efectivamente se dictó
           if (this.formData.estado === EstadoClase.COMPLETADA) {
             this.evaluacionesService.guardar({ claseId, ...this.evaluacion }).subscribe({
-              next: () => this.exito(),
+              next: () => this.exito(clase),
               // La clase ya se guardó bien; que falle solo la evaluación no debe verse como error total
-              error: () => this.exito(),
+              error: () => this.exito(clase),
             });
           } else {
-            this.exito();
+            this.exito(clase);
           }
         },
         error: (err: HttpErrorResponse) => this.fallo(err),
@@ -184,11 +186,11 @@ export class ClaseFormModal implements OnInit {
     this.guardando.set(true);
 
     if (this.modo === 'crear') {
-      this.horariosService.crear(payload).subscribe({ next: () => this.exito(), error: (err) => this.fallo(err) });
+      this.horariosService.crear(payload).subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     } else {
       this.horariosService
         .actualizar(this.clase!.id, { ...payload, estado: this.formData.estado })
-        .subscribe({ next: () => this.exito(), error: (err) => this.fallo(err) });
+        .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     }
   }
 
@@ -197,16 +199,18 @@ export class ClaseFormModal implements OnInit {
     if (!confirm('¿Cancelar esta clase? El horario quedará libre.')) return;
 
     this.guardando.set(true);
-    this.horariosService.eliminar(this.clase.id).subscribe({ next: () => this.exito(), error: (err) => this.fallo(err) });
+    this.horariosService
+      .eliminar(this.clase.id)
+      .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
   }
 
   cerrar() {
     this.cerrado.emit();
   }
 
-  private exito() {
+  private exito(clase: Clase) {
     this.guardando.set(false);
-    this.guardado.emit();
+    this.guardado.emit(clase);
   }
 
   private fallo(err: HttpErrorResponse) {

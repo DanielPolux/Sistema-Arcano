@@ -183,9 +183,32 @@ export class Horarios implements OnInit {
     }
   }
 
-  onFormGuardado() {
+  // Pinta la clase recién creada/editada/cancelada al toque, con el resultado que ya
+  // devolvió el propio guardado — sin esto había que salir y volver a entrar para verla,
+  // porque el próximo refetch completo solo ocurre al cambiar de semana/día/filtro.
+  onFormGuardado(clase: Clase) {
     this.formAbierto.set(false);
-    this.cargarSemana();
+
+    // Si hay un filtro de instructor activo y esta clase es de otro instructor, no la
+    // agregamos: no le corresponde a esta vista (el próximo refetch la deja donde debe).
+    const filtro = this.filtroInstructorId();
+    if (filtro && clase.instructor.id !== filtro) return;
+
+    const evento: EventInput = {
+      id: clase.id,
+      title: `${clase.alumno.nombre} — ${clase.instructor.nombre}`,
+      start: clase.horaInicio,
+      end: clase.horaFin,
+      color: COLOR_POR_ESTADO[clase.estado],
+      extendedProps: { clase },
+    };
+
+    this.calendarOptions.update((opts) => {
+      const actuales = (opts.events as EventInput[]) ?? [];
+      const yaExiste = actuales.some((e) => e.id === evento.id);
+      const events = yaExiste ? actuales.map((e) => (e.id === evento.id ? evento : e)) : [...actuales, evento];
+      return { ...opts, events };
+    });
   }
 
   cerrarForm() {
