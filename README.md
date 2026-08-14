@@ -55,9 +55,9 @@ Usuarios de prueba creados por el seed (contraseña `admin123`):
 - `dueno@arcano.com` — SUPER_ADMIN
 - `admin@arcano.com` — ADMIN_ACADEMIA de "Autoescuela Demo"
 
-Para probar el flujo de instructor (marcar asistencia + evaluar), hay que crear un `Usuario` con
-`rol: INSTRUCTOR` y vincularlo a un `Instructor` existente vía `usuarioId` — no hay UI para esto
-todavía, se hizo a mano con un script de una sola vez durante el desarrollo (ver historial).
+Para probar el flujo de instructor (marcar asistencia + evaluar), desde **Instructores** usa el
+botón "Crear acceso" en la fila del instructor: crea el `Usuario` con `rol: INSTRUCTOR` y lo
+vincula automáticamente vía `usuarioId`.
 
 ### 3. Frontend
 
@@ -76,7 +76,8 @@ Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environmen
 | **Dashboard** | Landing de `ADMIN_ACADEMIA`/`SUPER_ADMIN`. KPIs (alumnos/instructores activos, clases hoy/semana), ingresos por estado de pago, horas dictadas este mes vs. contratadas. |
 | **Horarios** | Calendario semanal (lunes-sábado, 7am-6pm). Crear clase clickeando un hueco, editar, marcar asistencia + evaluar (instructor), cancelar. Valida traslapes de instructor/alumno/vehículo y horario laboral. |
 | **Alumnos** | Lista + alta. Cada nombre lleva a su **ficha**: datos, plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que muestra huecos libres y asigna instructor automáticamente (balanceando carga semanal). Deshabilitado si no hay plan vigente con horas disponibles. |
-| **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. |
+| **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. Botón "Crear acceso" para darle login (`Usuario` rol INSTRUCTOR) a un instructor existente, o "Quitar acceso" para desvincularlo. |
+| **Vehículos** | Catálogo editable: placa, marca/modelo, transmisión, instructor asignado (opcional), desactivar/reactivar. |
 | **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
 | **Inscripciones** | Alumno + plan + categoría de licencia (A-I / A-IIb / Recategorización) + monto + forma/estado de pago. El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
 | **Evaluaciones** | El instructor califica cada clase al marcarla "Completada": nivel (Inicio / En progreso / Dominado, 3 estrellas) + observaciones. Se ve en la pestaña Evaluaciones y en la ficha del alumno. |
@@ -113,20 +114,18 @@ Ver `backend/prisma/schema.prisma` para el detalle completo.
 
 ## Pendiente / próximos pasos sugeridos
 
-1. **Vehículos** — el backend ya tiene el módulo completo (CRUD, roles), pero no existe pantalla
-   en el frontend todavía.
-2. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
+1. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
    sumar la segunda academia, mover esto a campos configurables en `Academia`
    (`logoUrl`, `colorPrimario`, etc.) y cargarlos dinámicamente.
-3. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
+2. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
    endpoints; falta el selector en el frontend para que el dueño navegue entre sus academias.
-4. **Limpieza de `Alumno.horasContratadas` / `horasTomadas`** — quedaron obsoletos desde que
-   `Inscripcion` + `Plan` son la fuente real de horas contratadas/disponibles. Siguen en el
-   schema y en la tabla de Alumnos, pero ya no alimentan ningún cálculo real.
-5. **UI para vincular un `Usuario` a un `Instructor`** — hoy se hace a mano (no hay pantalla).
-6. **Tests automatizados y CI** — no hay ninguno todavía.
-7. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
+3. **Tests automatizados y CI** — por ahora solo hay cobertura unitaria de `HorariosService`
+   (el módulo con más lógica de negocio); falta extenderla al resto de servicios y armar CI.
+4. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
    DB en Supabase/Railway).
+
+Ya resueltos: pantalla de Vehículos, UI para vincular `Usuario` ↔ `Instructor`, y limpieza de
+`Alumno.horasContratadas` / `horasTomadas` (obsoletos, reemplazados por `Inscripcion` + `Plan`).
 
 ## Comandos útiles
 

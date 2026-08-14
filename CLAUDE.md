@@ -59,8 +59,9 @@ JWT payload (`JwtPayload`, in `backend/src/common/jwt-payload.interface.ts`) car
 `SUPER_ADMIN` through regardless of the roles listed. `INSTRUCTOR` and `ALUMNO` are further
 scoped to their *own* records where relevant (e.g. an instructor can only evaluate/mark
 attendance on their own `Clase`s, resolved by looking up `Instructor.usuarioId === user.sub`; an
-alumno's own horario is resolved the same way via `Alumno.usuarioId`). There's no UI yet to link
-a `Usuario` to an `Instructor` — it's done directly via Prisma when needed.
+alumno's own horario is resolved the same way via `Alumno.usuarioId`). Linking a `Usuario` to an
+`Instructor` is done from the Instructores screen ("Crear acceso" button); there's still no
+equivalent UI for `Alumno.usuarioId`, done directly via Prisma when needed.
 
 ### Backend module shape
 Each domain entity is its own Nest module under `backend/src/<entity>/`: `dto/create-*.dto.ts`,
@@ -74,11 +75,10 @@ new entity rather than nesting logic inside an existing module.
 `Clase` → `Evaluacion` (1:1, filled in by the instructor when marking a class `COMPLETADA`).
 `Inscripcion` links `Alumno` + `Plan` (categoría, monto, forma/estado de pago) but **not**
 instructor — instructor assignment lives on `Clase.instructorId` because it varies per class by
-availability, not per enrollment. `Alumno.horasContratadas` / `horasTomadas` are legacy fields no
-longer used by any real calculation — hours-available logic is derived live from active
+availability, not per enrollment. Hours-available logic is derived live from active
 `Inscripcion.plan` hours minus `COMPLETADA`/`PROGRAMADA` `Clase` durations (see
-`HorariosService.calcularHorasDisponibles` and mirrored in `alumno-detalle.ts`). Full schema in
-`backend/prisma/schema.prisma`.
+`HorariosService.calcularHorasDisponibles` and mirrored in `alumno-detalle.ts`) — there's no
+hours field stored directly on `Alumno`. Full schema in `backend/prisma/schema.prisma`.
 
 ### Horarios (scheduling) — the core domain logic
 `HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file:

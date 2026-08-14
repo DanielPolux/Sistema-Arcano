@@ -20,10 +20,6 @@
         Correo
         <input name="email" type="email" [(ngModel)]="nuevo.email" />
       </label>
-      <label>
-        Horas contratadas
-        <input name="horasContratadas" type="number" min="0" [(ngModel)]="nuevo.horasContratadas" />
-      </label>
       <button type="submit">Guardar</button>
     </form>
   }
@@ -34,7 +30,6 @@
         <th>Nombre</th>
         <th>Teléfono</th>
         <th>Correo</th>
-        <th>Horas</th>
       </tr>
     </thead>
     <tbody>
@@ -43,11 +38,10 @@
           <td><a [routerLink]="['/alumnos', a.id]">{{ a.nombre }}</a></td>
           <td>{{ a.telefono || '—' }}</td>
           <td>{{ a.email || '—' }}</td>
-          <td>{{ a.horasTomadas }} / {{ a.horasContratadas }}</td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="4">Sin alumnos registrados todavía.</td>
+          <td colspan="3">Sin alumnos registrados todavía.</td>
         </tr>
       }
     </tbody>

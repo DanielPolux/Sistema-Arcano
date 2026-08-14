@@ -1,4 +1,4 @@
-import { IsEmail, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 // Un <input> vacío en el frontend manda "", no ausente: sin este Transform,
@@ -22,11 +22,6 @@ export class CreateAlumnoDto {
   @IsOptional()
   @IsString()
   documentoId?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  horasContratadas?: number;
 
   // Solo SUPER_ADMIN la manda explícita (para crear alumnos en cualquier academia);
   // para ADMIN_ACADEMIA el controller la sobreescribe con la suya.

@@ -14,7 +14,7 @@ export class Alumnos implements OnInit {
   alumnos = signal<Alumno[]>([]);
   mostrarForm = signal(false);
 
-  nuevo = { nombre: '', telefono: '', email: '', horasContratadas: 0 };
+  nuevo = { nombre: '', telefono: '', email: '' };
 
   constructor(private service: AlumnosService) {}
 
@@ -29,7 +29,7 @@ export class Alumnos implements OnInit {
   crear() {
     if (!this.nuevo.nombre.trim()) return;
     this.service.crear(this.nuevo).subscribe(() => {
-      this.nuevo = { nombre: '', telefono: '', email: '', horasContratadas: 0 };
+      this.nuevo = { nombre: '', telefono: '', email: '' };
       this.mostrarForm.set(false);
       this.cargar();
     });

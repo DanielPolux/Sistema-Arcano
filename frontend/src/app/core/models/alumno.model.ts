@@ -4,8 +4,6 @@ export interface Alumno {
   telefono?: string | null;
   email?: string | null;
   documentoId?: string | null;
-  horasContratadas: number;
-  horasTomadas: number;
   activo: boolean;
   academiaId: string;
 }
@@ -15,5 +13,4 @@ export interface CreateAlumno {
   telefono?: string;
   email?: string;
   documentoId?: string;
-  horasContratadas?: number;
 }
