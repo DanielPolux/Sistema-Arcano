@@ -30,26 +30,56 @@
 nav {
   display: flex;
   flex-direction: column;
+  gap: 1.1rem;
+}
+
+.nav-grupo {
+  display: flex;
+  flex-direction: column;
   gap: 0.2rem;
+}
 
-  a {
-    padding: 0.55rem 0.75rem;
-    border-radius: var(--radius);
-    color: var(--color-sidebar-text);
-    text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 500;
+.nav-titulo {
+  margin: 0 0 0.15rem;
+  padding: 0 0.75rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-sidebar-text-muted);
+}
 
-    &:hover {
-      background: var(--color-sidebar-bg-alt);
-    }
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius);
+  color: var(--color-sidebar-text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
 
-    &.active {
-      background: var(--color-sidebar-active-bg);
-      color: var(--color-sidebar-active-text);
-      font-weight: 700;
-    }
+  &:hover {
+    background: var(--color-sidebar-bg-alt);
   }
+
+  &.active {
+    background: var(--color-sidebar-active-bg);
+    color: var(--color-sidebar-active-text);
+    font-weight: 700;
+  }
+}
+
+.nav-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .promo {
