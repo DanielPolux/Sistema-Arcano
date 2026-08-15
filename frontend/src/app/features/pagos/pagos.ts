@@ -10,10 +10,11 @@ import { Alumno } from '../../core/models/alumno.model';
 import { FormaPago } from '../../core/models/catalogo.model';
 import { Inscripcion } from '../../core/models/inscripcion.model';
 import { RegistrarPagoModal } from './registrar-pago-modal/registrar-pago-modal';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 @Component({
   selector: 'app-pagos',
-  imports: [FormsModule, DatePipe, RegistrarPagoModal],
+  imports: [FormsModule, DatePipe, RegistrarPagoModal, PageHeader],
   templateUrl: './pagos.html',
   styleUrl: './pagos.scss',
 })

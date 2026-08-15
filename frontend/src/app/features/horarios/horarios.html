@@ -1,11 +1,16 @@
 <div class="horarios-page">
-  <header>
-    <div>
-      <h1>Horario semanal</h1>
-      <p>Lunes a sábado, 7:00am – 6:00pm. Selecciona un espacio libre para agendar una clase.</p>
-    </div>
+  <app-page-header
+    titulo="Horario semanal"
+    subtitulo="Lunes a sábado, 7:00am – 6:00pm. Selecciona un espacio libre para agendar una clase."
+  >
+    <svg icon viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <line x1="3" y1="9" x2="21" y2="9" />
+      <line x1="7" y1="2" x2="7" y2="6" />
+      <line x1="17" y1="2" x2="17" y2="6" />
+    </svg>
     @if (puedeGestionar()) {
-      <div class="acciones-header">
+      <ng-container actions>
         <label class="filtro-instructor">
           Instructor
           <select [(ngModel)]="filtroInstructorId" (ngModelChange)="onFiltroInstructorChange()">
@@ -16,9 +21,9 @@
           </select>
         </label>
         <button (click)="abrirCrear()">+ Nueva clase</button>
-      </div>
+      </ng-container>
     }
-  </header>
+  </app-page-header>
 
   <div class="calendario-wrap">
     <full-calendar [options]="calendarOptions()" />

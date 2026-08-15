@@ -1,10 +1,14 @@
 <div class="inscripciones-page">
-  <header>
-    <h1>Inscripciones</h1>
-    <button (click)="mostrarForm() ? mostrarForm.set(false) : abrirForm()">
+  <app-page-header titulo="Inscripciones">
+    <svg icon viewBox="0 0 24 24">
+      <path d="M7 3h7l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+      <line x1="9" y1="13" x2="15" y2="13" />
+      <line x1="9" y1="17" x2="15" y2="17" />
+    </svg>
+    <button actions (click)="mostrarForm() ? mostrarForm.set(false) : abrirForm()">
       {{ mostrarForm() ? 'Cancelar' : '+ Nueva inscripción' }}
     </button>
-  </header>
+  </app-page-header>
 
   @if (mostrarForm()) {
     <form class="ficha" (ngSubmit)="crear()">

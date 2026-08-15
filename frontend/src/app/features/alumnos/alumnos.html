@@ -1,8 +1,11 @@
 <div class="alumnos-page">
-  <header>
-    <h1>Alumnos</h1>
-    <button (click)="abrirForm()">+ Nuevo alumno</button>
-  </header>
+  <app-page-header titulo="Alumnos">
+    <svg icon viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
+    </svg>
+    <button actions (click)="abrirForm()">+ Nuevo alumno</button>
+  </app-page-header>
 
   @if (mostrarForm()) {
     <div class="overlay" (click)="cerrarForm()">

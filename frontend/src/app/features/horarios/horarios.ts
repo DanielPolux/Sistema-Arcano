@@ -13,6 +13,7 @@ import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../core/models/clase
 import { Instructor } from '../../core/models/instructor.model';
 import { Rol } from '../../core/models/rol.enum';
 import { ClaseFormModal, ModoClaseForm } from './clase-form-modal/clase-form-modal';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 const COLOR_POR_ESTADO: Record<EstadoClase, string> = {
   [EstadoClase.PROGRAMADA]: '#0f1f4d', // azul marino Arcano
@@ -50,7 +51,7 @@ function renderContenidoClase(arg: EventContentArg) {
 
 @Component({
   selector: 'app-horarios',
-  imports: [FullCalendarModule, DatePipe, FormsModule, ClaseFormModal],
+  imports: [FullCalendarModule, DatePipe, FormsModule, ClaseFormModal, PageHeader],
   templateUrl: './horarios.html',
   styleUrl: './horarios.scss',
 })

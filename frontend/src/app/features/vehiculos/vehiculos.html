@@ -1,12 +1,17 @@
 <div class="vehiculos-page">
-  <header>
-    <h1>Vehículos</h1>
+  <app-page-header titulo="Vehículos">
+    <svg icon viewBox="0 0 24 24">
+      <path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16" />
+      <rect x="3" y="16" width="18" height="3" rx="1" />
+      <circle cx="7.5" cy="19" r="1.5" />
+      <circle cx="16.5" cy="19" r="1.5" />
+    </svg>
     @if (puedeGestionar()) {
-      <button (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+      <button actions (click)="mostrarForm() ? cancelar() : abrirNuevo()">
         {{ mostrarForm() ? 'Cancelar' : '+ Nuevo vehículo' }}
       </button>
     }
-  </header>
+  </app-page-header>
 
   @if (mostrarForm()) {
     <form class="form-card" (ngSubmit)="guardar()">

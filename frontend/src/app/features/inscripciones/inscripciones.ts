@@ -11,6 +11,7 @@ import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
 import { Alumno } from '../../core/models/alumno.model';
 import { Plan } from '../../core/models/plan.model';
 import { RegistrarPagoModal } from '../pagos/registrar-pago-modal/registrar-pago-modal';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface NuevaInscripcionForm {
   alumnoId: string;
@@ -44,7 +45,7 @@ function formVacio(): NuevaInscripcionForm {
 
 @Component({
   selector: 'app-inscripciones',
-  imports: [FormsModule, DatePipe, RegistrarPagoModal],
+  imports: [FormsModule, DatePipe, RegistrarPagoModal, PageHeader],
   templateUrl: './inscripciones.html',
   styleUrl: './inscripciones.scss',
 })

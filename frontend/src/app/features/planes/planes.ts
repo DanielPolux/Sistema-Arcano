@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PlanesService } from '../../core/services/planes.service';
 import { Plan } from '../../core/models/plan.model';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface PlanForm {
   nombre: string;
@@ -29,7 +30,7 @@ function planAFormulario(p: Plan): PlanForm {
 
 @Component({
   selector: 'app-planes',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeader],
   templateUrl: './planes.html',
   styleUrl: './planes.scss',
 })

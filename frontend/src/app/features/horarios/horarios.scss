@@ -1,58 +1,19 @@
-.horarios-page {
-  header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
+// El filtro de instructor vive dentro de la barra navy de app-page-header (slot [actions]),
+// por eso el texto va en blanco acá en vez del gris muted que usan los filtros normales.
+.filtro-instructor {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: white;
+  font-weight: 600;
 
-    h1 {
-      margin: 0 0 0.2rem;
-      font-size: 1.4rem;
-    }
-
-    p {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: 0.85rem;
-    }
-
-    button {
-      flex-shrink: 0;
-      padding: 0.55rem 1rem;
-      border: none;
-      border-radius: var(--radius);
-      background: var(--color-primary);
-      color: white;
-      font-weight: 600;
-
-      &:hover {
-        background: var(--color-primary-hover);
-      }
-    }
-
-    .acciones-header {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    .filtro-instructor {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.85rem;
-      color: var(--color-text-muted);
-
-      select {
-        padding: 0.4rem 0.6rem;
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius);
-        font-size: 0.85rem;
-        color: var(--color-text);
-      }
-    }
+  select {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    color: var(--color-text);
   }
 }
 

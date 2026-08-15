@@ -1,12 +1,18 @@
 <div class="instructores-page">
-  <header>
-    <h1>Instructores</h1>
+  <app-page-header titulo="Instructores">
+    <svg icon viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="2" />
+      <line x1="12" y1="4" x2="12" y2="10" />
+      <line x1="6.3" y1="15.5" x2="10.5" y2="13.2" />
+      <line x1="17.7" y1="15.5" x2="13.5" y2="13.2" />
+    </svg>
     @if (puedeGestionar()) {
-      <button (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+      <button actions (click)="mostrarForm() ? cancelar() : abrirNuevo()">
         {{ mostrarForm() ? 'Cancelar' : '+ Nuevo instructor' }}
       </button>
     }
-  </header>
+  </app-page-header>
 
   @if (mostrarForm()) {
     <form class="form-card" (ngSubmit)="guardar()">

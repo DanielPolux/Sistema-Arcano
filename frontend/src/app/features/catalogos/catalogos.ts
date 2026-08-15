@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CatalogosService } from '../../core/services/catalogos.service';
 import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface ItemForm {
   nombre: string;
@@ -52,7 +53,7 @@ const REFERENCIA_SISTEMA: GrupoReferencia[] = [
 
 @Component({
   selector: 'app-catalogos',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeader],
   templateUrl: './catalogos.html',
   styleUrl: './catalogos.scss',
 })

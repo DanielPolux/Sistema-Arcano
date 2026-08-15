@@ -12,6 +12,7 @@ import { VehiculosService } from '../../core/services/vehiculos.service';
 import { Instructor } from '../../core/models/instructor.model';
 import { Vehiculo } from '../../core/models/vehiculo.model';
 import { BarChart, BarChartDato } from '../../shared/components/bar-chart/bar-chart';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface StatTile {
   label: string;
@@ -43,7 +44,7 @@ function inicioDeSemana(fecha: Date): Date {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FormsModule, BarChart],
+  imports: [FormsModule, BarChart, PageHeader],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })

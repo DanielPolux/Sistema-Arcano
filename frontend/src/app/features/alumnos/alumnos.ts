@@ -8,6 +8,7 @@ import { CatalogosService } from '../../core/services/catalogos.service';
 import { Alumno, CreateAlumnoConInscripcion } from '../../core/models/alumno.model';
 import { Plan } from '../../core/models/plan.model';
 import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface NuevoAlumnoForm {
   // Datos del alumno
@@ -51,7 +52,7 @@ function formVacio(): NuevoAlumnoForm {
 
 @Component({
   selector: 'app-alumnos',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PageHeader],
   templateUrl: './alumnos.html',
   styleUrl: './alumnos.scss',
 })

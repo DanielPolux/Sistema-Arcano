@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Vehiculo } from '../../core/models/vehiculo.model';
 import { Instructor } from '../../core/models/instructor.model';
 import { Rol } from '../../core/models/rol.enum';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface VehiculoForm {
   placa: string;
@@ -31,7 +32,7 @@ function vehiculoAFormulario(v: Vehiculo): VehiculoForm {
 
 @Component({
   selector: 'app-vehiculos',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeader],
   templateUrl: './vehiculos.html',
   styleUrl: './vehiculos.scss',
 })

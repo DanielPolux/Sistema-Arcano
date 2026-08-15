@@ -1,0 +1,11 @@
+<div class="page-header">
+  <div class="barra">
+    <span class="icono"><ng-content select="[icon]" /></span>
+    <h1>{{ titulo }}</h1>
+    <div class="acciones"><ng-content select="[actions]" /></div>
+  </div>
+
+  @if (subtitulo) {
+    <p class="subtitulo">{{ subtitulo }}</p>
+  }
+</div>

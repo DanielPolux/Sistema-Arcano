@@ -5,6 +5,7 @@ import { InstructoresService } from '../../core/services/instructores.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Instructor } from '../../core/models/instructor.model';
 import { Rol } from '../../core/models/rol.enum';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 interface InstructorForm {
   nombre: string;
@@ -32,7 +33,7 @@ function accesoVacio(): AccesoForm {
 
 @Component({
   selector: 'app-instructores',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeader],
   templateUrl: './instructores.html',
   styleUrl: './instructores.scss',
 })
