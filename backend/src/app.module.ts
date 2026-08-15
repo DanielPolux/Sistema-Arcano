@@ -15,6 +15,7 @@ import { PlanesModule } from './planes/planes.module';
 import { InscripcionesModule } from './inscripciones/inscripciones.module';
 import { EvaluacionesModule } from './evaluaciones/evaluaciones.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
+import { PagosModule } from './pagos/pagos.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { CatalogosModule } from './catalogos/catalogos.module';
     InscripcionesModule,
     EvaluacionesModule,
     CatalogosModule,
+    PagosModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -5,17 +5,20 @@ import { AlumnosService } from '../../../core/services/alumnos.service';
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { HorariosService } from '../../../core/services/horarios.service';
 import { EvaluacionesService } from '../../../core/services/evaluaciones.service';
+import { PagosService } from '../../../core/services/pagos.service';
 import { Alumno } from '../../../core/models/alumno.model';
 import { ESTADO_PAGO_LABEL, Inscripcion } from '../../../core/models/inscripcion.model';
 import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../../core/models/clase.model';
 import { Evaluacion, NIVEL_ESTRELLAS, NIVEL_LABEL } from '../../../core/models/evaluacion.model';
+import { Pago } from '../../../core/models/pago.model';
 import { ClaseFormModal } from '../../horarios/clase-form-modal/clase-form-modal';
+import { RegistrarPagoModal } from '../../pagos/registrar-pago-modal/registrar-pago-modal';
 
 const DURACION_AGENDADO_HORAS = 2; // el botón de agendar clase siempre propone un bloque de 2h
 
 @Component({
   selector: 'app-alumno-detalle',
-  imports: [DatePipe, RouterLink, ClaseFormModal],
+  imports: [DatePipe, RouterLink, ClaseFormModal, RegistrarPagoModal],
   templateUrl: './alumno-detalle.html',
   styleUrl: './alumno-detalle.scss',
 })
@@ -30,6 +33,8 @@ export class AlumnoDetalle implements OnInit {
   inscripciones = signal<Inscripcion[]>([]);
   proximasClases = signal<Clase[]>([]);
   evaluaciones = signal<Evaluacion[]>([]);
+  pagos = signal<Pago[]>([]);
+  mostrarFormPago = signal(false);
   horasRealizadas = signal(0); // solo clases COMPLETADA — para la barra de progreso
   horasComprometidas = signal(0); // COMPLETADA + PROGRAMADA — para saber cuánto queda del plan
 
@@ -53,6 +58,7 @@ export class AlumnoDetalle implements OnInit {
     private inscripcionesService: InscripcionesService,
     private horariosService: HorariosService,
     private evaluacionesService: EvaluacionesService,
+    private pagosService: PagosService,
   ) {}
 
   ngOnInit() {
@@ -60,7 +66,12 @@ export class AlumnoDetalle implements OnInit {
     this.alumnosService.obtener(this.alumnoId).subscribe((a) => this.alumno.set(a));
     this.inscripcionesService.listar(this.alumnoId).subscribe((data) => this.inscripciones.set(data));
     this.evaluacionesService.listar({ alumnoId: this.alumnoId }).subscribe((data) => this.evaluaciones.set(data));
+    this.cargarPagos();
     this.cargarClases();
+  }
+
+  private cargarPagos() {
+    this.pagosService.listar({ alumnoId: this.alumnoId }).subscribe((data) => this.pagos.set(data));
   }
 
   private cargarClases() {
@@ -99,5 +110,20 @@ export class AlumnoDetalle implements OnInit {
   onFormGuardado() {
     this.mostrarForm.set(false);
     this.cargarClases();
+  }
+
+  abrirFormPago() {
+    if (!this.inscripcionActiva()) return;
+    this.mostrarFormPago.set(true);
+  }
+
+  onPagoGuardado() {
+    this.mostrarFormPago.set(false);
+    this.inscripcionesService.listar(this.alumnoId).subscribe((data) => this.inscripciones.set(data));
+    this.cargarPagos();
+  }
+
+  formatoMonto(monto: string | number): string {
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(monto));
   }
 }

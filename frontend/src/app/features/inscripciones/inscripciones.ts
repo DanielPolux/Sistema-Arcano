@@ -10,6 +10,7 @@ import { ESTADO_PAGO_LABEL, EstadoPago, Inscripcion } from '../../core/models/in
 import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
 import { Alumno } from '../../core/models/alumno.model';
 import { Plan } from '../../core/models/plan.model';
+import { RegistrarPagoModal } from '../pagos/registrar-pago-modal/registrar-pago-modal';
 
 interface NuevaInscripcionForm {
   alumnoId: string;
@@ -18,8 +19,6 @@ interface NuevaInscripcionForm {
   fechaInicio: string; // yyyy-MM-dd
   monto: number;
   formaPagoId: string;
-  estadoPago: EstadoPago;
-  fechaPago: string;
   notas: string;
 }
 
@@ -39,15 +38,13 @@ function formVacio(): NuevaInscripcionForm {
     fechaInicio: hoyLocal(),
     monto: 0,
     formaPagoId: '',
-    estadoPago: EstadoPago.PENDIENTE,
-    fechaPago: '',
     notas: '',
   };
 }
 
 @Component({
   selector: 'app-inscripciones',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RegistrarPagoModal],
   templateUrl: './inscripciones.html',
   styleUrl: './inscripciones.scss',
 })
@@ -64,6 +61,9 @@ export class Inscripciones implements OnInit {
   mostrarForm = signal(false);
   guardando = signal(false);
   error = signal<string | null>(null);
+
+  // Inscripción sobre la que se está registrando un abono (abre RegistrarPagoModal)
+  inscripcionParaPago = signal<Inscripcion | null>(null);
 
   nuevo: NuevaInscripcionForm = formVacio();
 
@@ -119,8 +119,6 @@ export class Inscripciones implements OnInit {
         fechaInicio: this.nuevo.fechaInicio,
         monto: this.nuevo.monto,
         formaPagoId: this.nuevo.formaPagoId,
-        estadoPago: this.nuevo.estadoPago,
-        fechaPago: this.nuevo.fechaPago || undefined,
         notas: this.nuevo.notas || undefined,
       })
       .subscribe({
@@ -136,7 +134,20 @@ export class Inscripciones implements OnInit {
       });
   }
 
-  formatoMonto(monto: string): string {
+  formatoMonto(monto: string | number): string {
     return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(monto));
+  }
+
+  abrirPago(inscripcion: Inscripcion) {
+    this.inscripcionParaPago.set(inscripcion);
+  }
+
+  cerrarPago() {
+    this.inscripcionParaPago.set(null);
+  }
+
+  onPagoGuardado() {
+    this.inscripcionParaPago.set(null);
+    this.cargar();
   }
 }

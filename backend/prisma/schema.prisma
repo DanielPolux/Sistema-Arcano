@@ -61,6 +61,7 @@ model Academia {
   inscripciones      Inscripcion[]
   categoriasLicencia CategoriaLicencia[]
   formasPago         FormaPago[]
+  pagos              Pago[]
 
   @@map("academias")
 }
@@ -257,6 +258,7 @@ model FormaPago {
   academia   Academia @relation(fields: [academiaId], references: [id])
 
   inscripciones Inscripcion[]
+  pagos         Pago[]
 
   @@index([academiaId])
   @@map("formas_pago")
@@ -267,6 +269,12 @@ model FormaPago {
 // como fuente de verdad de "qué compró y cuánto ha avanzado".
 // El instructor NO se fija aquí: se asigna por clase (Clase.instructorId) porque
 // varía según disponibilidad, no queda atado a toda la inscripción.
+//
+// estadoPago/fechaPago ya NO se editan a mano: PagosService los recalcula solo cada vez que se
+// registra o anula un Pago (ver PagosService.recalcularEstadoPago), sumando los Pago.monto no
+// anulados de esta inscripción contra `monto`. Quedan como columnas (no 100% derivadas en la
+// consulta) para no tener que hacer ese cálculo cada vez que se lista/lee una inscripción — el
+// único que las escribe es PagosService.
 model Inscripcion {
   id          String     @id @default(cuid())
   fechaInicio DateTime
@@ -293,9 +301,40 @@ model Inscripcion {
   formaPagoId String
   formaPago   FormaPago @relation(fields: [formaPagoId], references: [id])
 
+  pagos Pago[]
+
   @@index([academiaId])
   @@index([alumnoId])
   @@index([categoriaId])
   @@index([formaPagoId])
   @@map("inscripciones")
+}
+
+// Un abono real contra una Inscripcion — el "libro de pagos". A diferencia de
+// Inscripcion.monto/formaPago (el trato pactado), cada Pago registra un cobro puntual: puede
+// haber varios por inscripción (cuotas), cada uno con su propia fecha y forma de pago. Nunca se
+// edita un pago existente ni se borra — un pago por error se anula (queda en el historial, pero
+// no cuenta para el saldo).
+model Pago {
+  id      String   @id @default(cuid())
+  monto   Decimal  @db.Decimal(10, 2)
+  fecha   DateTime @default(now())
+  notas   String?
+  anulado Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  inscripcionId String
+  inscripcion   Inscripcion @relation(fields: [inscripcionId], references: [id])
+
+  formaPagoId String
+  formaPago   FormaPago @relation(fields: [formaPagoId], references: [id])
+
+  @@index([academiaId])
+  @@index([inscripcionId])
+  @@map("pagos")
 }

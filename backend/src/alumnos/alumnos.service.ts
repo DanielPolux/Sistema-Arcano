@@ -50,8 +50,6 @@ export class AlumnosService {
           formaPagoId,
           fechaInicio: new Date(dto.inscripcion.fechaInicio),
           monto: dto.inscripcion.monto,
-          estadoPago: dto.inscripcion.estadoPago,
-          fechaPago: dto.inscripcion.fechaPago ? new Date(dto.inscripcion.fechaPago) : undefined,
           notas: dto.inscripcion.notas,
         },
         include: {

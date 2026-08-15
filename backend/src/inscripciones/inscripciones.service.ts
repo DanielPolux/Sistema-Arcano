@@ -11,6 +11,8 @@ const INCLUDE_RELACIONES = {
   formaPago: { select: { id: true, nombre: true } },
 } satisfies Prisma.InscripcionInclude;
 
+type InscripcionConRelaciones = Prisma.InscripcionGetPayload<{ include: typeof INCLUDE_RELACIONES }>;
+
 @Injectable()
 export class InscripcionesService {
   constructor(private prisma: PrismaService) {}
@@ -41,6 +43,27 @@ export class InscripcionesService {
     }
   }
 
+  /** Agrega totalPagado/saldoPendiente (derivados de Pago, ver PagosService) a cada inscripción. */
+  private async conSaldos(inscripciones: InscripcionConRelaciones[]) {
+    if (inscripciones.length === 0) return [];
+
+    const agregados = await this.prisma.pago.groupBy({
+      by: ['inscripcionId'],
+      where: { inscripcionId: { in: inscripciones.map((i) => i.id) }, anulado: false },
+      _sum: { monto: true },
+    });
+    const pagadoPorInscripcion = new Map(agregados.map((a) => [a.inscripcionId, Number(a._sum.monto ?? 0)]));
+
+    return inscripciones.map((i) => {
+      const totalPagado = pagadoPorInscripcion.get(i.id) ?? 0;
+      return {
+        ...i,
+        totalPagado: Math.round(totalPagado * 100) / 100,
+        saldoPendiente: Math.round((Number(i.monto) - totalPagado) * 100) / 100,
+      };
+    });
+  }
+
   async create(dto: CreateInscripcionDto) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
     await this.validarPertenencia(dto.academiaId, {
@@ -50,7 +73,7 @@ export class InscripcionesService {
       formaPagoId: dto.formaPagoId,
     });
 
-    return this.prisma.inscripcion.create({
+    const inscripcion = await this.prisma.inscripcion.create({
       data: {
         academiaId: dto.academiaId,
         alumnoId: dto.alumnoId,
@@ -59,20 +82,20 @@ export class InscripcionesService {
         fechaInicio: new Date(dto.fechaInicio),
         monto: dto.monto,
         formaPagoId: dto.formaPagoId,
-        estadoPago: dto.estadoPago,
-        fechaPago: dto.fechaPago ? new Date(dto.fechaPago) : undefined,
         notas: dto.notas,
       },
       include: INCLUDE_RELACIONES,
     });
+    return (await this.conSaldos([inscripcion]))[0];
   }
 
-  findAll(academiaId: string | null, alumnoId?: string) {
-    return this.prisma.inscripcion.findMany({
+  async findAll(academiaId: string | null, alumnoId?: string) {
+    const inscripciones = await this.prisma.inscripcion.findMany({
       where: { academiaId: academiaId ?? undefined, alumnoId },
       include: INCLUDE_RELACIONES,
       orderBy: { createdAt: 'desc' },
     });
+    return this.conSaldos(inscripciones);
   }
 
   async findOne(id: string, academiaId: string | null) {
@@ -81,7 +104,7 @@ export class InscripcionesService {
     if (academiaId && inscripcion.academiaId !== academiaId) {
       throw new ForbiddenException('No tienes acceso a esta inscripción');
     }
-    return inscripcion;
+    return (await this.conSaldos([inscripcion]))[0];
   }
 
   async update(id: string, academiaId: string | null, dto: UpdateInscripcionDto) {
@@ -96,15 +119,12 @@ export class InscripcionesService {
       });
     }
 
-    return this.prisma.inscripcion.update({
+    const inscripcion = await this.prisma.inscripcion.update({
       where: { id },
-      data: {
-        ...dto,
-        fechaInicio: dto.fechaInicio ? new Date(dto.fechaInicio) : undefined,
-        fechaPago: dto.fechaPago ? new Date(dto.fechaPago) : undefined,
-      },
+      data: { ...dto, fechaInicio: dto.fechaInicio ? new Date(dto.fechaInicio) : undefined },
       include: INCLUDE_RELACIONES,
     });
+    return (await this.conSaldos([inscripcion]))[0];
   }
 
   async remove(id: string, academiaId: string | null) {

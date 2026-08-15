@@ -1,8 +1,8 @@
-import { EstadoPago } from '@prisma/client';
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 /** Igual que CreateInscripcionDto pero sin alumnoId/academiaId — van implícitos: el alumno se
- * crea en la misma llamada y la academia sale del usuario autenticado. */
+ * crea en la misma llamada y la academia sale del usuario autenticado. estadoPago/fechaPago
+ * tampoco van: se calculan solos cuando se registre un Pago (ver PagosService). */
 export class DatosInscripcionAlumnoDto {
   @IsString()
   planId: string;
@@ -19,14 +19,6 @@ export class DatosInscripcionAlumnoDto {
 
   @IsString()
   formaPagoId: string;
-
-  @IsOptional()
-  @IsEnum(EstadoPago)
-  estadoPago?: EstadoPago;
-
-  @IsOptional()
-  @IsDateString()
-  fechaPago?: string;
 
   @IsOptional()
   @IsString()

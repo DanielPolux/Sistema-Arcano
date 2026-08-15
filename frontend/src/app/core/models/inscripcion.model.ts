@@ -16,8 +16,12 @@ export interface Inscripcion {
   fechaInicio: string;
   monto: string; // Decimal de Prisma viaja como string
   formaPago: { id: string; nombre: string };
+  // estadoPago/fechaPago/totalPagado/saldoPendiente los calcula el backend a partir de los Pago
+  // registrados (ver PagosService) — no se editan directamente, solo se leen.
   estadoPago: EstadoPago;
   fechaPago?: string | null;
+  totalPagado: number;
+  saldoPendiente: number;
   notas?: string | null;
   activo: boolean;
   alumno: { id: string; nombre: string };
@@ -31,7 +35,5 @@ export interface CreateInscripcion {
   fechaInicio: string;
   monto: number;
   formaPagoId: string;
-  estadoPago?: EstadoPago;
-  fechaPago?: string;
   notas?: string;
 }

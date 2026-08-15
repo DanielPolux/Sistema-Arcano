@@ -56,6 +56,8 @@
                 {{ estadoPagoLabel[i.estadoPago] }}
               </span>
             </dd>
+            <dt>Saldo pendiente</dt>
+            <dd>{{ formatoMonto(i.saldoPendiente) }}</dd>
           </dl>
           <div class="horas-progreso">
             <div class="meter-track">
@@ -67,6 +69,9 @@
             <p>{{ horasRealizadas() }} de {{ horasContratadas() }} horas realizadas</p>
             <p class="disponibles-texto">{{ horasDisponibles() }} horas disponibles para agendar</p>
           </div>
+          @if (i.saldoPendiente > 0) {
+            <button type="button" class="registrar-pago" (click)="abrirFormPago()">+ Registrar pago</button>
+          }
         } @else {
           <p class="vacio">Sin inscripción activa.</p>
         }
@@ -93,6 +98,40 @@
           } @empty {
             <tr>
               <td colspan="3">Sin clases programadas.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Historial de pagos</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Plan</th>
+            <th>Monto</th>
+            <th>Forma de pago</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of pagos(); track p.id) {
+            <tr [class.anulado]="p.anulado">
+              <td>{{ p.fecha | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ p.inscripcion.plan.nombre }}</td>
+              <td>{{ formatoMonto(p.monto) }}</td>
+              <td>{{ p.formaPago.nombre }}</td>
+              <td>
+                @if (p.anulado) {
+                  <span class="badge badge-anulado">Anulado</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">Sin pagos registrados todavía.</td>
             </tr>
           }
         </tbody>
@@ -135,6 +174,19 @@
 
     @if (mostrarForm()) {
       <app-clase-form-modal modo="crear" [alumnoFijo]="a" (guardado)="onFormGuardado()" (cerrado)="mostrarForm.set(false)" />
+    }
+
+    @if (mostrarFormPago()) {
+      @if (inscripcionActiva(); as i) {
+        <app-registrar-pago-modal
+          [inscripcionId]="i.id"
+          [alumnoNombre]="a.nombre"
+          [planNombre]="i.plan.nombre"
+          [saldoPendiente]="i.saldoPendiente"
+          (guardado)="onPagoGuardado()"
+          (cerrado)="mostrarFormPago.set(false)"
+        />
+      }
     }
   }
 </div>

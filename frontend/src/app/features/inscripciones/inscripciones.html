@@ -69,20 +69,6 @@
           </select>
         </label>
 
-        <label>
-          Estado de pago
-          <select name="estadoPago" [(ngModel)]="nuevo.estadoPago">
-            @for (e of estadosPago; track e) {
-              <option [value]="e">{{ estadoPagoLabel[e] }}</option>
-            }
-          </select>
-        </label>
-
-        <label>
-          Fecha de pago
-          <input type="date" name="fechaPago" [(ngModel)]="nuevo.fechaPago" />
-        </label>
-
         <label class="col-2">
           Notas
           <textarea name="notas" rows="2" [(ngModel)]="nuevo.notas"></textarea>
@@ -109,7 +95,9 @@
           <th>Monto</th>
           <th>Pago</th>
           <th>Estado</th>
+          <th>Saldo</th>
           <th>Inicio</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -125,16 +113,33 @@
                 {{ estadoPagoLabel[i.estadoPago] }}
               </span>
             </td>
+            <td>{{ formatoMonto(i.saldoPendiente) }}</td>
             <!-- 'UTC' fuerza a leer los componentes de fecha tal cual se guardaron (medianoche UTC),
                  sin que la zona horaria del navegador la recorra un día hacia atrás/adelante. -->
             <td>{{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+            <td class="acciones">
+              @if (i.saldoPendiente > 0) {
+                <button type="button" (click)="abrirPago(i)">Registrar pago</button>
+              }
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7">Sin inscripciones registradas todavía.</td>
+            <td colspan="9">Sin inscripciones registradas todavía.</td>
           </tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (inscripcionParaPago(); as insc) {
+    <app-registrar-pago-modal
+      [inscripcionId]="insc.id"
+      [alumnoNombre]="insc.alumno.nombre"
+      [planNombre]="insc.plan.nombre"
+      [saldoPendiente]="insc.saldoPendiente"
+      (guardado)="onPagoGuardado()"
+      (cerrado)="cerrarPago()"
+    />
+  }
 </div>

@@ -79,18 +79,22 @@ Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environmen
 | **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. Botón "Crear acceso" para darle login (`Usuario` rol INSTRUCTOR) a un instructor existente, o "Quitar acceso" para desvincularlo. |
 | **Vehículos** | Catálogo editable: placa, marca/modelo, transmisión, instructor asignado (opcional), desactivar/reactivar. |
 | **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
-| **Inscripciones** | Alumno + plan + categoría de licencia + monto + forma/estado de pago. Categoría y forma de pago salen del catálogo editable de la academia (ver Catálogos). El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). |
+| **Inscripciones** | Alumno + plan + categoría de licencia + monto pactado + forma de pago inicial. Categoría y forma de pago salen del catálogo editable de la academia (ver Catálogos). El instructor **no** se fija aquí (se asigna por clase, según disponibilidad). El estado de pago y el saldo pendiente ya no se editan a mano — se calculan en vivo a partir de los abonos registrados en Pagos; cada fila con saldo tiene un atajo "Registrar pago". |
+| **Pagos** | Ledger de abonos por inscripción: registrar (monto, forma de pago, fecha, notas), historial con filtros (alumno, forma de pago, rango de fechas), anular (no borra — queda tachado en el historial, es un libro de auditoría). `Inscripcion.estadoPago`/`fechaPago` se recalculan automáticamente en la misma transacción cada vez que se registra o anula un pago — es el único lugar que los escribe. Accesible también desde Inscripciones y desde la ficha del alumno (historial + atajo "Registrar pago"). |
 | **Evaluaciones** | El instructor califica cada clase al marcarla "Completada": nivel (Inicio / En progreso / Dominado, 3 estrellas) + observaciones. Se ve en la pestaña Evaluaciones y en la ficha del alumno. |
-| **Catálogos** | Solo `ADMIN_ACADEMIA`/`SUPER_ADMIN`. CRUD de **Categoría de licencia** y **Forma de pago** (los únicos catálogos editables — los usa Inscripciones), más una sección de referencia de solo lectura con los demás estados fijos del sistema (estado de clase, estado de pago, tipo de práctica, nivel de evaluación, roles) y por qué no son editables. Cada academia nueva arranca con un catálogo por defecto (ver `catalogos-defecto.ts`). |
+| **Catálogos** | Solo `ADMIN_ACADEMIA`/`SUPER_ADMIN`. CRUD de **Categoría de licencia** y **Forma de pago** (los únicos catálogos editables — los usan Inscripciones y Pagos), más una sección de referencia de solo lectura con los demás estados fijos del sistema (estado de clase, estado de pago, tipo de práctica, nivel de evaluación, roles) y por qué no son editables. Cada academia nueva arranca con un catálogo por defecto (ver `catalogos-defecto.ts`). |
 
 ## Modelo de datos (resumen)
 
 `Academia` (tenant) → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`,
-`CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1 a 1, la llena el instructor).
+`Pago`, `CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1 a 1, la llena el instructor).
 `Inscripcion` referencia `Alumno` + `Plan` + `CategoriaLicencia` + `FormaPago` (no instructor: eso
-vive en `Clase.instructorId`, que varía por disponibilidad). `CategoriaLicencia` y `FormaPago` son
-catálogos editables por academia (no enums fijos como `EstadoClase`/`EstadoPago`/`Rol`/etc. — ver
-Catálogos arriba y la nota junto a esos modelos en el schema).
+vive en `Clase.instructorId`, que varía por disponibilidad). `Inscripcion` → `Pago` (1 a N, el
+ledger de abonos): `estadoPago`/`fechaPago` de la inscripción ya no se escriben a mano, los
+recalcula `PagosService` a partir de la suma de `Pago` no anulados cada vez que se registra o
+anula uno. `CategoriaLicencia` y `FormaPago` son catálogos editables por academia (no enums fijos
+como `EstadoClase`/`EstadoPago`/`Rol`/etc. — ver Catálogos arriba y la nota junto a esos modelos en
+el schema).
 
 Ver `backend/prisma/schema.prisma` para el detalle completo.
 
@@ -117,23 +121,21 @@ Ver `backend/prisma/schema.prisma` para el detalle completo.
 
 ## Pendiente / próximos pasos sugeridos
 
-1. **Módulo Pagos** — hoy `Inscripcion` guarda el pago como un solo estado congelado (`monto` +
-   `estadoPago` + `fechaPago`), sin rastro de pagos parciales/en cuotas. Próximo paso acordado:
-   modelo `Pago` (ledger, N pagos por inscripción — monto, fecha, forma de pago, notas),
-   `estadoPago` calculado en vivo a partir de la suma de pagos en vez de puesto a mano, pantalla
-   de registro/historial de pagos, y que el Dashboard sume pagos reales en vez de montos pactados.
-2. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
+1. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
    sumar la segunda academia, mover esto a campos configurables en `Academia`
    (`logoUrl`, `colorPrimario`, etc.) y cargarlos dinámicamente.
-3. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
+2. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
    endpoints; falta el selector en el frontend para que el dueño navegue entre sus academias.
-4. **Tests automatizados y CI** — por ahora solo hay cobertura unitaria de `HorariosService`
-   (el módulo con más lógica de negocio); falta extenderla al resto de servicios y armar CI.
-5. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
+3. **Tests automatizados y CI** — por ahora solo hay cobertura unitaria de `HorariosService`
+   (el módulo con más lógica de negocio); falta extenderla al resto de servicios (incluido
+   `PagosService`) y armar CI.
+4. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
    DB en Supabase/Railway).
 
-Ya resueltos: pantalla de Vehículos, UI para vincular `Usuario` ↔ `Instructor`, y limpieza de
-`Alumno.horasContratadas` / `horasTomadas` (obsoletos, reemplazados por `Inscripcion` + `Plan`).
+Ya resueltos: pantalla de Vehículos, UI para vincular `Usuario` ↔ `Instructor`, limpieza de
+`Alumno.horasContratadas` / `horasTomadas` (obsoletos, reemplazados por `Inscripcion` + `Plan`), y
+el módulo **Pagos** (ledger de abonos, `estadoPago`/`fechaPago` calculados en vivo en vez de
+puestos a mano — ver tabla de módulos arriba).
 
 ## Comandos útiles
 

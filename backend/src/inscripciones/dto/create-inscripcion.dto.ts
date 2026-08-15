@@ -1,6 +1,7 @@
-import { EstadoPago } from '@prisma/client';
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
+// estadoPago/fechaPago NO van acá: PagosService los calcula solo a partir de los Pago
+// registrados contra esta inscripción (ver nota en schema.prisma junto al modelo Pago).
 export class CreateInscripcionDto {
   @IsString()
   alumnoId: string;
@@ -20,14 +21,6 @@ export class CreateInscripcionDto {
 
   @IsString()
   formaPagoId: string;
-
-  @IsOptional()
-  @IsEnum(EstadoPago)
-  estadoPago?: EstadoPago;
-
-  @IsOptional()
-  @IsDateString()
-  fechaPago?: string;
 
   @IsOptional()
   @IsString()

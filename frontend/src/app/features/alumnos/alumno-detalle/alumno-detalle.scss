@@ -111,6 +111,21 @@ dl {
   }
 }
 
+.registrar-pago {
+  margin-top: 0.9rem;
+  padding: 0.45rem 0.9rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 0.85rem;
+
+  &:hover {
+    background: var(--color-accent-hover);
+  }
+}
+
 .meter-track {
   height: 10px;
   border-radius: 999px;
@@ -164,6 +179,16 @@ table {
     background: #fff2cc;
     color: #8a6300;
   }
+
+  &.badge-anulado {
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+  }
+}
+
+tr.anulado td {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
 }
 
 .estrellas {

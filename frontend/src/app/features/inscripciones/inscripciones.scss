@@ -157,6 +157,19 @@ table {
     font-weight: 600;
     background: var(--color-bg);
   }
+
+  .acciones button {
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    &:hover {
+      background: var(--color-border);
+    }
+  }
 }
 
 .badge {

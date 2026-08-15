@@ -72,14 +72,26 @@ new entity rather than nesting logic inside an existing module.
 
 ### Core data model
 `Academia` → `Usuario`, `Alumno`, `Instructor`, `Vehiculo`, `Plan`, `Inscripcion`, `Clase`,
-`CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1:1, filled in by the instructor when
-marking a class `COMPLETADA`). `Inscripcion` links `Alumno` + `Plan` + `CategoriaLicencia` +
-`FormaPago` (monto, forma/estado de pago) but **not** instructor — instructor assignment lives on
-`Clase.instructorId` because it varies per class by availability, not per enrollment.
-Hours-available logic is derived live from active `Inscripcion.plan` hours minus
+`Pago`, `CategoriaLicencia`, `FormaPago`. `Clase` → `Evaluacion` (1:1, filled in by the instructor
+when marking a class `COMPLETADA`). `Inscripcion` links `Alumno` + `Plan` + `CategoriaLicencia` +
+`FormaPago` (monto pactado, categoría, forma de pago inicial) but **not** instructor — instructor
+assignment lives on `Clase.instructorId` because it varies per class by availability, not per
+enrollment. Hours-available logic is derived live from active `Inscripcion.plan` hours minus
 `COMPLETADA`/`PROGRAMADA` `Clase` durations (see `HorariosService.calcularHorasDisponibles` and
 mirrored in `alumno-detalle.ts`) — there's no hours field stored directly on `Alumno`. Full schema
 in `backend/prisma/schema.prisma`.
+
+**Pagos are a derived-field pattern:** `Inscripcion` → `Pago` (1:N, a ledger — monto, fecha, forma
+de pago, notas, `anulado`). `Inscripcion.estadoPago`/`fechaPago` are **not** settable through
+`CreateInscripcionDto`/`UpdateInscripcionDto` — they're written only by
+`PagosService.recalcularEstadoPago` (`backend/src/pagos/pagos.service.ts`), called inside the same
+`$transaction` as every `Pago` create/anular, by summing non-anulado `Pago.monto` against
+`Inscripcion.monto`. Anular sets `Pago.anulado = true` and recalculates; it never deletes the row
+(the ledger is an audit trail). `saldoPendiente`/`totalPagado` on the frontend `Inscripcion` model
+are computed the same way, via `Prisma.pago.groupBy` in `InscripcionesService.conSaldos` — if you
+add a new read path for `Inscripcion`, route it through that helper rather than trusting a stored
+balance. The `RegistrarPagoModal` component (`frontend/src/app/features/pagos/`) is shared across
+Inscripciones, Pagos, and the alumno's ficha — same pattern as `ClaseFormModal` in Horarios/Alumnos.
 
 **Enum vs. editable catalog:** `Rol`, `EstadoClase`, `EstadoPago`, `TipoPractica`,
 `NivelEvaluacion` are plain Prisma enums, fixed on purpose — business logic branches directly on

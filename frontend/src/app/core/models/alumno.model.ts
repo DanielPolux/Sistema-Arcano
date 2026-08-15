@@ -1,5 +1,3 @@
-import { EstadoPago } from './inscripcion.model';
-
 export interface Alumno {
   id: string;
   nombre: string;
@@ -30,7 +28,6 @@ export interface DatosInscripcionAlumno {
   fechaInicio: string;
   monto: number;
   formaPagoId: string;
-  estadoPago?: EstadoPago;
 }
 
 export interface CreateAlumnoConInscripcion {

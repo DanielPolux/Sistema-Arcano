@@ -1,0 +1,113 @@
+<div class="pagos-page">
+  <header>
+    <div>
+      <h1>Pagos</h1>
+      <p>Historial de abonos. El estado de cada inscripción se calcula solo a partir de estos pagos.</p>
+    </div>
+    <button (click)="abrirSelectorInscripcion()">+ Registrar pago</button>
+  </header>
+
+  <div class="filtros">
+    <label>
+      Alumno
+      <select [(ngModel)]="filtroAlumnoId" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        @for (a of alumnos(); track a.id) {
+          <option [value]="a.id">{{ a.nombre }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      Forma de pago
+      <select [(ngModel)]="filtroFormaPagoId" (ngModelChange)="cargar()">
+        <option value="">Todas</option>
+        @for (f of formasPago(); track f.id) {
+          <option [value]="f.id">{{ f.nombre }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      Desde
+      <input type="date" [(ngModel)]="filtroDesde" (ngModelChange)="cargar()" />
+    </label>
+
+    <label>
+      Hasta
+      <input type="date" [(ngModel)]="filtroHasta" (ngModelChange)="cargar()" />
+    </label>
+  </div>
+
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Alumno</th>
+          <th>Plan</th>
+          <th>Monto</th>
+          <th>Forma de pago</th>
+          <th>Notas</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of pagos(); track p.id) {
+          <tr [class.anulado]="p.anulado">
+            <td>{{ p.fecha | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ p.inscripcion.alumno.nombre }}</td>
+            <td>{{ p.inscripcion.plan.nombre }}</td>
+            <td>{{ formatoMonto(p.monto) }}</td>
+            <td>{{ p.formaPago.nombre }}</td>
+            <td>{{ p.notas || '—' }}</td>
+            <td class="acciones">
+              @if (p.anulado) {
+                <span class="badge badge-anulado">Anulado</span>
+              } @else {
+                <button type="button" class="secundario" (click)="anular(p)">Anular</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7">Sin pagos registrados todavía.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (mostrarSelectorInscripcion()) {
+    <div class="overlay" (click)="cerrarSelectorInscripcion()">
+      <div class="selector-modal" (click)="$event.stopPropagation()">
+        <h2>¿A quién le vas a cobrar?</h2>
+        <p class="ayuda">Solo se muestran inscripciones activas con saldo pendiente.</p>
+        <ul class="lista-inscripciones">
+          @for (i of inscripcionesConSaldo(); track i.id) {
+            <li>
+              <button type="button" (click)="elegirInscripcion(i)">
+                <span class="nombre">{{ i.alumno.nombre }}</span>
+                <span class="detalle">{{ i.plan.nombre }} · falta {{ formatoMonto(i.saldoPendiente) }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="vacio">No hay inscripciones con saldo pendiente.</li>
+          }
+        </ul>
+        <button type="button" class="cerrar" (click)="cerrarSelectorInscripcion()">Cerrar</button>
+      </div>
+    </div>
+  }
+
+  @if (inscripcionSeleccionada(); as insc) {
+    <app-registrar-pago-modal
+      [inscripcionId]="insc.id"
+      [alumnoNombre]="insc.alumno.nombre"
+      [planNombre]="insc.plan.nombre"
+      [saldoPendiente]="insc.saldoPendiente"
+      (guardado)="onPagoGuardado()"
+      (cerrado)="cerrarModalPago()"
+    />
+  }
+</div>
