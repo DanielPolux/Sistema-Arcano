@@ -72,6 +72,7 @@
           name="horaInicio"
           [(ngModel)]="formData.horaInicio"
           (change)="onHoraInicioChange()"
+          [min]="modo === 'crear' ? minFechaHora : null"
           required
         />
       </label>

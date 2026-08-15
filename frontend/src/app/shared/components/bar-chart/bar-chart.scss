@@ -11,7 +11,10 @@
 .bar-chart {
   width: 100%;
   height: auto;
-  overflow: visible;
+  // Red de seguridad: el layout (ver anchoPlot/ANCHO_VALOR y etiquetaCorta en bar-chart.ts) ya
+  // reserva espacio para que valores y etiquetas quepan dentro del viewBox, pero si algo se
+  // pasa igual, que se recorte contra el propio SVG en vez de desbordar la tarjeta contenedora.
+  overflow: hidden;
   font-family: inherit;
 }
 

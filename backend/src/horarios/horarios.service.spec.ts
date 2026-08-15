@@ -39,6 +39,10 @@ describe('HorariosService', () => {
   beforeEach(() => {
     prisma = crearPrismaMock();
     service = new HorariosService(prisma as unknown as PrismaService);
+    // "Ahora" fijo, antes de LUNES/DOMINGO — mantiene deterministas los tests que no les importa
+    // la hora (la mayoría) ahora que validarHorarioLaboral rechaza fechas pasadas. Los tests que sí
+    // necesitan un "ahora" específico (huecosDisponibles) lo pisan con su propio setSystemTime.
+    jest.useFakeTimers().setSystemTime(new Date(2026, 7, 10));
   });
 
   afterEach(() => {
@@ -72,6 +76,20 @@ describe('HorariosService', () => {
           horaFin: LUNES(9).toISOString(),
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rechaza una clase con fecha/hora anterior a ahora', async () => {
+      // "ahora" del beforeEach es 10/08/2026; LUNES(9) es 17/08/2026 → todavía futuro, así que
+      // acá se fuerza "ahora" a después de esa clase para probar el rechazo.
+      jest.setSystemTime(LUNES(10));
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+        }),
+      ).rejects.toThrow(/ya pasó/);
     });
 
     it('rechaza clases en domingo', async () => {
@@ -326,6 +344,12 @@ describe('HorariosService', () => {
       );
     });
 
+    it('rechaza una fecha/hora que ya pasó', async () => {
+      jest.setSystemTime(LUNES(10)); // "ahora" después del inicio propuesto (9am)
+
+      await expect(service.agendarRapido(academiaId, dtoBase)).rejects.toThrow(/ya pasó/);
+    });
+
     it('rechaza si no le quedan suficientes horas disponibles', async () => {
       prisma.inscripcion.findMany.mockResolvedValue([
         { plan: { horasViaPublica: 1, horasCircuito: 0 } },
@@ -488,6 +512,39 @@ describe('HorariosService', () => {
           horaFin: LUNES(12).toISOString(),
         }),
       ).rejects.toThrow('El instructor ya tiene una clase en ese horario');
+      expect(prisma.clase.update).not.toHaveBeenCalled();
+    });
+
+    it('permite editar una clase ya pasada si el horario reenviado no cambia', async () => {
+      // El modal de edición reenvía siempre horaInicio/horaFin, aunque el usuario solo haya
+      // tocado las notas — no debe rechazarse solo porque la clase ya pasó (sí revalida
+      // traslapes igual, como con cualquier otro horario reenviado; ver test de arriba).
+      jest.setSystemTime(LUNES(15)); // "ahora" después de la clase (9-11am)
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.update.mockResolvedValue({ ...claseActual, notas: 'corregido' });
+
+      await expect(
+        service.update('clase-1', academiaId, {
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+          notas: 'corregido',
+        }),
+      ).resolves.toBeDefined();
+
+      expect(prisma.clase.update).toHaveBeenCalled();
+    });
+
+    it('rechaza si se reprograma una clase a un horario que también ya pasó', async () => {
+      jest.setSystemTime(LUNES(15)); // "ahora" después de la clase original (9-11am)
+      prisma.clase.findUnique.mockResolvedValue(claseActual);
+
+      await expect(
+        service.update('clase-1', academiaId, {
+          horaInicio: LUNES(12).toISOString(), // otro horario, pero igual antes de "ahora" (3pm)
+          horaFin: LUNES(13).toISOString(),
+        }),
+      ).rejects.toThrow(/ya pasó/);
       expect(prisma.clase.update).not.toHaveBeenCalled();
     });
   });

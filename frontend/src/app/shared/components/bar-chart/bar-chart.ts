@@ -11,6 +11,14 @@ const GAP_FILA = 14;
 const ANCHO_ETIQUETA = 108;
 const ANCHO_GRAFICO = 420;
 const ANCHO_TOOLTIP = 170;
+// Reservado a la derecha de la barra para el texto del valor (ej. "12 clases") — sin esto,
+// el valor de la barra más larga (la del máximo) se dibuja fuera del viewBox y se corta contra
+// el borde de la tarjeta en vez de contra el borde del propio SVG.
+const ANCHO_VALOR = 64;
+// Máximo de caracteres para la etiqueta de fila antes de truncar con "…" — evita que un nombre
+// largo (instructor, vehículo) se salga por la izquierda del gráfico. El texto completo sigue
+// disponible en el aria-label y en el tooltip al pasar el cursor.
+const MAX_CHARS_ETIQUETA = 14;
 
 /**
  * Barras horizontales con hover+tooltip, para comparar una magnitud entre categorías
@@ -38,7 +46,7 @@ export class BarChart {
   readonly anchoTooltip = ANCHO_TOOLTIP;
 
   get anchoPlot(): number {
-    return this.anchoGrafico - this.anchoEtiqueta - 16;
+    return this.anchoGrafico - this.anchoEtiqueta - ANCHO_VALOR;
   }
 
   get alto(): number {
@@ -69,5 +77,9 @@ export class BarChart {
 
   etiquetaValor(valor: number): string {
     return `${this.formatoValor(valor)}${this.unidad}`;
+  }
+
+  etiquetaCorta(etiqueta: string): string {
+    return etiqueta.length > MAX_CHARS_ETIQUETA ? `${etiqueta.slice(0, MAX_CHARS_ETIQUETA - 1)}…` : etiqueta;
   }
 }

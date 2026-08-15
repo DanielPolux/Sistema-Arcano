@@ -32,7 +32,7 @@ function inicioDeSemana(fecha: Date): Date {
 export class HorariosService {
   constructor(private prisma: PrismaService) {}
 
-  /** Valida que la clase caiga lunes-sábado, entre 7am y 6pm, y que inicio < fin. */
+  /** Valida que la clase caiga lunes-sábado, entre 7am y 6pm, que inicio < fin, y que no sea en el pasado. */
   private validarHorarioLaboral(horaInicio: Date, horaFin: Date) {
     if (horaInicio >= horaFin) {
       throw new BadRequestException('horaInicio debe ser antes que horaFin');
@@ -45,6 +45,20 @@ export class HorariosService {
     const finMin = horaFin.getHours() + horaFin.getMinutes() / 60;
     if (inicioMin < HORA_APERTURA || finMin > HORA_CIERRE) {
       throw new BadRequestException('Las clases solo se programan entre 7:00am y 6:00pm');
+    }
+  }
+
+  /**
+   * Rechaza agendar/mover una clase a un horario que ya pasó. Mismo criterio que
+   * huecosDisponibles (ver "ahora" más abajo): se compara contra la hora actual real, no solo
+   * la fecha, para no dejar agendar una clase a las 9am si ya son las 10am de hoy.
+   * No se mete dentro de validarHorarioLaboral porque esa se corre también al reenviar sin
+   * cambios el horario de una clase existente al editar otros campos (notas, instructor) —
+   * y una clase ya pasada debe poder seguir editándose mientras no se la reprograme.
+   */
+  private rechazarSiEsPasado(horaInicio: Date) {
+    if (horaInicio < new Date()) {
+      throw new BadRequestException('No se pueden programar clases en una fecha u hora que ya pasó');
     }
   }
 
@@ -80,6 +94,7 @@ export class HorariosService {
     const horaFin = new Date(dto.horaFin);
 
     this.validarHorarioLaboral(horaInicio, horaFin);
+    this.rechazarSiEsPasado(horaInicio);
     await this.validarSinTraslape({
       instructorId: dto.instructorId,
       vehiculoId: dto.vehiculoId,
@@ -183,6 +198,7 @@ export class HorariosService {
     const horaInicio = new Date(dto.horaInicio);
     const horaFin = new Date(dto.horaFin);
     this.validarHorarioLaboral(horaInicio, horaFin);
+    this.rechazarSiEsPasado(horaInicio);
 
     const { contratadas, disponibles } = await this.calcularHorasDisponibles(dto.alumnoId);
     if (contratadas === 0) {
@@ -290,6 +306,13 @@ export class HorariosService {
 
     if (dto.horaInicio || dto.horaFin) {
       this.validarHorarioLaboral(horaInicio, horaFin);
+      // El formulario de edición reenvía horaInicio/horaFin aunque no se hayan tocado (p. ej. al
+      // corregir solo las notas de una clase ya pasada) — el rechazo por fecha pasada solo debe
+      // aplicar cuando el horario realmente se está moviendo a uno nuevo, no al reenviar el mismo.
+      const seMueveElHorario = horaInicio.getTime() !== actual.horaInicio.getTime() || horaFin.getTime() !== actual.horaFin.getTime();
+      if (seMueveElHorario) {
+        this.rechazarSiEsPasado(horaInicio);
+      }
       await this.validarSinTraslape(
         {
           instructorId: dto.instructorId ?? actual.instructorId,

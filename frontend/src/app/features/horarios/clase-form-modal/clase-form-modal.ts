@@ -89,6 +89,11 @@ export class ClaseFormModal implements OnInit {
   error = signal<string | null>(null);
   formData: ClaseFormData = this.formVacio();
 
+  // Cota mínima para el <input datetime-local> de inicio, fijada al abrir el formulario — solo
+  // se aplica en modo 'crear' (ver plantilla); al editar, una clase ya pasada debe poder seguir
+  // editándose mientras no se reprograme, igual que valida el backend (rechazarSiEsPasado).
+  readonly minFechaHora = toDatetimeLocal(new Date());
+
   alumnos = signal<Alumno[]>([]);
   instructores = signal<Instructor[]>([]);
   vehiculos = signal<Vehiculo[]>([]);
@@ -168,6 +173,10 @@ export class ClaseFormModal implements OnInit {
       this.error.set('Revisa las fechas: la hora de inicio debe ser antes que la de fin.');
       return;
     }
+    if (horaInicio < new Date() && this.seEstaMoviendoElHorario(horaInicio, horaFin)) {
+      this.error.set('No se pueden programar clases en una fecha u hora que ya pasó.');
+      return;
+    }
     if (!this.formData.alumnoId || !this.formData.instructorId) {
       this.error.set('Selecciona alumno e instructor.');
       return;
@@ -192,6 +201,13 @@ export class ClaseFormModal implements OnInit {
         .actualizar(this.clase!.id, { ...payload, estado: this.formData.estado })
         .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     }
+  }
+
+  // true si es una clase nueva, o si el horario cambió respecto al de la clase existente —
+  // ver nota en minFechaHora: no se debe bloquear guardar una clase ya pasada si no se la mueve.
+  private seEstaMoviendoElHorario(horaInicio: Date, horaFin: Date): boolean {
+    if (!this.clase) return true;
+    return horaInicio.getTime() !== new Date(this.clase.horaInicio).getTime() || horaFin.getTime() !== new Date(this.clase.horaFin).getTime();
   }
 
   cancelarClase() {
