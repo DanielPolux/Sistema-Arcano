@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Alumno, CreateAlumno } from '../models/alumno.model';
+import { Alumno, AlumnoConInscripcion, CreateAlumno, CreateAlumnoConInscripcion } from '../models/alumno.model';
 
 @Injectable({ providedIn: 'root' })
 export class AlumnosService {
@@ -19,6 +19,12 @@ export class AlumnosService {
 
   crear(dto: CreateAlumno) {
     return this.http.post<Alumno>(this.base, dto);
+  }
+
+  // Registro combinado del modal "+ Nuevo alumno": crea el alumno y, si se completó la sección
+  // de curso, su primera inscripción, en un solo paso.
+  crearConInscripcion(dto: CreateAlumnoConInscripcion) {
+    return this.http.post<AlumnoConInscripcion>(`${this.base}/con-inscripcion`, dto);
   }
 
   actualizar(id: string, dto: Partial<CreateAlumno>) {

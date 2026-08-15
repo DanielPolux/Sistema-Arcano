@@ -75,7 +75,7 @@ Apunta a `http://localhost:3000/api` en desarrollo (`src/environments/environmen
 |---|---|
 | **Dashboard** | Landing de `ADMIN_ACADEMIA`/`SUPER_ADMIN`. KPIs generales (alumnos/instructores activos, clases hoy/semana), ingresos por estado de pago y horas dictadas este mes vs. contratadas — sin filtrar. Debajo, un panel de análisis filtrable por rango de fechas (semana/mes/personalizado), instructor y vehículo, con gráficos de barras interactivos (horas por instructor, uso por vehículo, ocupación por día) y vista de tabla alternable por gráfico. Reemplaza al antiguo módulo Reportes, ahora fusionado acá. |
 | **Horarios** | Calendario semanal o por día (toggle nativo del calendario), lunes-sábado 7am-6pm, con filtro por instructor. Crear clase clickeando un hueco o con "+ Nueva clase", editar, marcar asistencia + evaluar (instructor), cancelar. Al elegir la hora de inicio se propone un turno de 2 horas (ajustable). Valida traslapes de instructor/alumno/vehículo y horario laboral. |
-| **Alumnos** | Lista + alta. Cada nombre lleva a su **ficha**: datos, plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que abre el mismo formulario de Horarios con el alumno ya fijo. Deshabilitado si no hay plan vigente con horas disponibles. |
+| **Alumnos** | Lista + alta. **"+ Nuevo alumno"** abre un modal de registro combinado en 3 bloques (datos del alumno / datos del curso / datos administrativos — ver `Archivos/2.jpeg`): crea el `Alumno` y, si se completó plan + categoría + forma de pago, su primera `Inscripcion` junto con él en una sola transacción. La sección de curso es opcional — se puede matricular después desde Inscripciones. Cada nombre lleva a su **ficha**: datos (incluida fecha de nacimiento y dirección), plan activo con horas restantes, próximas clases, historial de evaluaciones, y botón **"+ Agendar clase (2h)"** que abre el mismo formulario de Horarios con el alumno ya fijo. Deshabilitado si no hay plan vigente con horas disponibles. |
 | **Instructores** | Catálogo editable: alta, editar, desactivar/reactivar. Botón "Crear acceso" para darle login (`Usuario` rol INSTRUCTOR) a un instructor existente, o "Quitar acceso" para desvincularlo. |
 | **Vehículos** | Catálogo editable: placa, marca/modelo, transmisión, instructor asignado (opcional), desactivar/reactivar. |
 | **Planes** | Catálogo editable: nombre, horas (vía pública/circuito), precio, servicios incluidos, desactivar/reactivar. |
@@ -117,14 +117,19 @@ Ver `backend/prisma/schema.prisma` para el detalle completo.
 
 ## Pendiente / próximos pasos sugeridos
 
-1. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
+1. **Módulo Pagos** — hoy `Inscripcion` guarda el pago como un solo estado congelado (`monto` +
+   `estadoPago` + `fechaPago`), sin rastro de pagos parciales/en cuotas. Próximo paso acordado:
+   modelo `Pago` (ledger, N pagos por inscripción — monto, fecha, forma de pago, notas),
+   `estadoPago` calculado en vivo a partir de la suma de pagos en vez de puesto a mano, pantalla
+   de registro/historial de pagos, y que el Dashboard sume pagos reales en vez de montos pactados.
+2. **Branding por academia** — hoy el logo/colores están fijos para Arcano en el CSS. Antes de
    sumar la segunda academia, mover esto a campos configurables en `Academia`
    (`logoUrl`, `colorPrimario`, etc.) y cargarlos dinámicamente.
-2. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
+3. **Selector de academia para `SUPER_ADMIN`** — el backend ya soporta `?academiaId=` en varios
    endpoints; falta el selector en el frontend para que el dueño navegue entre sus academias.
-3. **Tests automatizados y CI** — por ahora solo hay cobertura unitaria de `HorariosService`
+4. **Tests automatizados y CI** — por ahora solo hay cobertura unitaria de `HorariosService`
    (el módulo con más lógica de negocio); falta extenderla al resto de servicios y armar CI.
-4. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
+5. **Despliegue** — sigue pendiente (frontend en Vercel/Netlify, backend en Railway/Render/Fly.io,
    DB en Supabase/Railway).
 
 Ya resueltos: pantalla de Vehículos, UI para vincular `Usuario` ↔ `Instructor`, y limpieza de

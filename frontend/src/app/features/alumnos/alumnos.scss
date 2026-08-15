@@ -23,16 +23,59 @@ header {
   }
 }
 
-.form-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
   padding: 1rem;
-  margin-bottom: 1rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.75rem;
-  align-items: end;
+}
+
+.ficha-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  width: 640px;
+  max-width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.85rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+
+    h3 {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--color-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+
+      .opcional {
+        text-transform: none;
+        letter-spacing: normal;
+        font-weight: 400;
+        color: var(--color-text-muted);
+        font-size: 0.78rem;
+      }
+    }
+  }
 
   label {
     display: flex;
@@ -41,20 +84,79 @@ header {
     font-size: 0.85rem;
   }
 
-  input {
+  .col-2 {
+    grid-column: span 2;
+  }
+
+  input,
+  select {
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 0.88rem;
   }
 
-  button {
-    padding: 0.5rem;
-    border: none;
-    border-radius: var(--radius);
-    background: var(--color-primary);
-    color: white;
-    font-weight: 600;
-    height: fit-content;
+  .categorias {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+
+    .etiqueta {
+      font-size: 0.85rem;
+    }
+
+    .opciones {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .radio {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+
+      input {
+        width: auto;
+      }
+    }
+  }
+
+  .error {
+    color: var(--color-danger);
+    font-size: 0.85rem;
+    margin: 0;
+  }
+
+  .acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+
+    button {
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-size: 0.88rem;
+      font-weight: 600;
+
+      &:disabled {
+        opacity: 0.6;
+      }
+    }
+
+    .guardar {
+      background: var(--color-accent);
+      color: var(--color-primary);
+      border: none;
+
+      &:hover {
+        background: var(--color-accent-hover);
+      }
+    }
   }
 }
 

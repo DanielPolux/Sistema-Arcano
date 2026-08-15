@@ -35,6 +35,10 @@
           <dd>{{ a.email || '—' }}</dd>
           <dt>DNI / documento</dt>
           <dd>{{ a.documentoId || '—' }}</dd>
+          <dt>Fecha de nacimiento</dt>
+          <dd>{{ a.fechaNacimiento ? (a.fechaNacimiento | date: 'dd/MM/yyyy' : 'UTC') : '—' }}</dd>
+          <dt>Dirección</dt>
+          <dd>{{ a.direccion || '—' }}</dd>
         </dl>
       </div>
 

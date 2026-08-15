@@ -88,14 +88,16 @@ model Usuario {
 }
 
 model Alumno {
-  id          String   @id @default(cuid())
-  nombre      String
-  telefono    String?
-  email       String?
-  documentoId String? // INE / licencia
-  activo      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String    @id @default(cuid())
+  nombre          String
+  telefono        String?
+  email           String?
+  documentoId     String? // DNI
+  fechaNacimiento DateTime?
+  direccion       String?
+  activo          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   academiaId String
   academia   Academia @relation(fields: [academiaId], references: [id])
