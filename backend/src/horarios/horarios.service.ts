@@ -356,4 +356,55 @@ export class HorariosService {
     // Cancelar en lugar de borrar: conserva el historial para reportes
     return this.prisma.clase.update({ where: { id }, data: { estado: EstadoClase.CANCELADA } });
   }
+
+  /**
+   * De los cinco bloques fijos, cuáles están libres el día dado para el alumno/instructor/
+   * vehículo ya elegidos en el formulario de alta/edición — alimenta el <select> de horario para
+   * que ni siquiera se pueda elegir uno ocupado. A diferencia de huecosDisponibles (pensado para
+   * un futuro autoservicio del alumno) esto NO valida horas contratadas: el admin puede seguir
+   * agendando fuera del plan a propósito, igual que create()/update() (ver nota en ese método).
+   * Un bloque se excluye si CUALQUIERA de alumno/instructor/vehículo (los que se hayan pasado)
+   * ya tiene ahí una clase no cancelada. `excluirClaseId` se usa al editar, para que la clase no
+   * choque consigo misma en su propio horario actual.
+   */
+  async bloquesLibres(
+    academiaId: string,
+    fecha: Date,
+    filtros: { alumnoId?: string; instructorId?: string; vehiculoId?: string },
+    excluirClaseId?: string,
+  ): Promise<number[]> {
+    const inicioDia = new Date(fecha);
+    inicioDia.setHours(0, 0, 0, 0);
+    if (inicioDia.getDay() === 0) return []; // domingo: no hay horario laboral
+    const finDia = new Date(inicioDia);
+    finDia.setDate(finDia.getDate() + 1);
+
+    const clasesDelDia = await this.prisma.clase.findMany({
+      where: {
+        academiaId,
+        horaInicio: { gte: inicioDia, lt: finDia },
+        estado: { not: EstadoClase.CANCELADA },
+        ...(excluirClaseId ? { id: { not: excluirClaseId } } : {}),
+      },
+      select: { alumnoId: true, instructorId: true, vehiculoId: true, horaInicio: true, horaFin: true },
+    });
+
+    const ahora = new Date();
+    return HORAS_INICIO_VALIDAS.filter((hora) => {
+      const horaInicio = new Date(inicioDia);
+      horaInicio.setHours(hora, 0, 0, 0);
+      if (horaInicio < ahora) return false; // no ofrecer horarios que ya pasaron
+
+      const horaFin = new Date(horaInicio.getTime() + DURACION_BLOQUE_MINUTOS * 60000);
+      const ocupado = clasesDelDia.some((c) => {
+        if (!seTraslapan(horaInicio, horaFin, c.horaInicio, c.horaFin)) return false;
+        return (
+          (!!filtros.alumnoId && c.alumnoId === filtros.alumnoId) ||
+          (!!filtros.instructorId && c.instructorId === filtros.instructorId) ||
+          (!!filtros.vehiculoId && c.vehiculoId === filtros.vehiculoId)
+        );
+      });
+      return !ocupado;
+    });
+  }
 }

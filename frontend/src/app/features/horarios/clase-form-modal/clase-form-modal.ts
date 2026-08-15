@@ -130,6 +130,12 @@ export class ClaseFormModal implements OnInit {
   instructores = signal<Instructor[]>([]);
   vehiculos = signal<Vehiculo[]>([]);
 
+  // null = todavía no se consultó (o falló la consulta): no se oculta ningún bloque, el backend
+  // igual valida al guardar. Una vez que responde, solo quedan seleccionables los bloques libres
+  // para el alumno/instructor/vehículo ya elegidos (ver opcionesSlot).
+  private slotsLibres = signal<Set<number> | null>(null);
+  cargandoSlots = signal(false);
+
   constructor(
     private horariosService: HorariosService,
     private alumnosService: AlumnosService,
@@ -167,18 +173,63 @@ export class ClaseFormModal implements OnInit {
         horaInicio: hora,
       };
     }
+
+    this.actualizarSlotsLibres();
   }
 
   // Bloques seleccionables en el <select>. Si la clase que se está editando tiene un horario
   // "legado" (de antes de que existieran los bloques fijos, ej. 8am) se agrega como opción extra
-  // para no perder el valor actual — no se ofrece para clases nuevas.
+  // para no perder el valor actual — no se ofrece para clases nuevas. Los que ya están ocupados
+  // por el alumno/instructor/vehículo elegidos (ver actualizarSlotsLibres) se excluyen, salvo el
+  // que ya está seleccionado (para no hacerlo desaparecer solo por haber cambiado otro campo).
   get opcionesSlot(): OpcionSlot[] {
     const base = HORAS_INICIO_VALIDAS.map((valor) => ({ valor, etiqueta: etiquetaSlot(valor) }));
     const actual = this.formData.horaInicio;
-    if (actual === '' || HORAS_INICIO_VALIDAS.includes(actual)) return base;
-    return [...base, { valor: actual, etiqueta: `${etiquetaSlot(actual)} (horario anterior)` }].sort(
-      (a, b) => a.valor - b.valor,
-    );
+    const conLegado =
+      actual === '' || HORAS_INICIO_VALIDAS.includes(actual)
+        ? base
+        : [...base, { valor: actual, etiqueta: `${etiquetaSlot(actual)} (horario anterior)` }].sort((a, b) => a.valor - b.valor);
+
+    const libres = this.slotsLibres();
+    if (libres === null) return conLegado;
+    return conLegado.filter((o) => libres.has(o.valor) || o.valor === actual);
+  }
+
+  // Se llama al abrir el formulario y cada vez que cambian fecha/alumno/instructor/vehículo (ver
+  // (ngModelChange) en la plantilla) — vuelve a consultar cuáles de los 5 bloques siguen libres.
+  onFiltroSlotCambiado() {
+    this.actualizarSlotsLibres();
+  }
+
+  private actualizarSlotsLibres() {
+    if (this.modo === 'asistencia' || !this.formData.fecha) return;
+
+    const [anio, mes, dia] = this.formData.fecha.split('-').map(Number);
+    const fecha = new Date(anio, mes - 1, dia);
+
+    this.cargandoSlots.set(true);
+    this.horariosService
+      .bloquesLibres(
+        fecha,
+        {
+          alumnoId: this.formData.alumnoId || undefined,
+          instructorId: this.formData.instructorId || undefined,
+          vehiculoId: this.formData.vehiculoId || undefined,
+        },
+        this.clase?.id,
+      )
+      .subscribe({
+        next: (bloques) => {
+          this.slotsLibres.set(new Set(bloques));
+          this.cargandoSlots.set(false);
+        },
+        // Si falla la consulta no se bloquea el formulario: se muestran los 5 bloques y el
+        // backend igual valida al guardar (ver validarSinTraslape).
+        error: () => {
+          this.slotsLibres.set(null);
+          this.cargandoSlots.set(false);
+        },
+      });
   }
 
   guardar() {

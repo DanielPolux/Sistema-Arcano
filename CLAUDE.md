@@ -118,7 +118,15 @@ the edit form always resends `horaInicio`/`horaFin` even when only touching unre
 the past) must stay editable as long as it isn't being rescheduled. `ClaseFormModal` mirrors this:
 a date `<input>` + a `<select>` of the five blocks (plus the class's own legacy time as an extra
 option if it doesn't match one, labeled "(horario anterior)") instead of a free time picker, with
-the same "did the horario move" check before calling the API. Overlap checks for
+the same "did the horario move" check before calling the API. That `<select>` is itself filtered
+live by `HorariosService.bloquesLibres` (`GET /horarios/bloques-libres`) — given whichever of
+alumno/instructor/vehículo are picked so far plus the date, it returns which of the five blocks
+have no overlapping non-cancelled `Clase` for any of them, and `ClaseFormModal` refetches it on
+every `(ngModelChange)` of those four fields (excluding the class's own id when editing, so it
+doesn't collide with itself). Unlike `huecosDisponibles` below, it does **not** gate on contracted
+plan hours — same "admin can book outside the plan on purpose" intent as `create`/`update`. If the
+request fails, the modal falls back to showing all five blocks rather than blocking the form; the
+backend still validates overlaps at submit time regardless. Overlap checks for
 instructor/alumno/vehículo, `huecosDisponibles` (free-slot search, now just filters the five fixed
 blocks instead of a 30-min grid) and `agendarRapido` (auto-assigns the least-loaded free instructor
 for a given slot, without the caller picking one) round out the service. Both `huecosDisponibles`/

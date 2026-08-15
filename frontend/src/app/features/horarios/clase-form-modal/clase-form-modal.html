@@ -27,7 +27,7 @@
         @if (alumnoFijo) {
           <input type="text" [value]="alumnoFijo.nombre" disabled />
         } @else {
-          <select name="alumnoId" [(ngModel)]="formData.alumnoId" required>
+          <select name="alumnoId" [(ngModel)]="formData.alumnoId" (ngModelChange)="onFiltroSlotCambiado()" required>
             <option value="" disabled>Selecciona un alumno</option>
             @for (a of alumnos(); track a.id) {
               <option [value]="a.id">{{ a.nombre }}</option>
@@ -38,7 +38,7 @@
 
       <label>
         Instructor
-        <select name="instructorId" [(ngModel)]="formData.instructorId" required>
+        <select name="instructorId" [(ngModel)]="formData.instructorId" (ngModelChange)="onFiltroSlotCambiado()" required>
           <option value="" disabled>Selecciona un instructor</option>
           @for (i of instructores(); track i.id) {
             <option [value]="i.id">{{ i.nombre }}</option>
@@ -48,7 +48,7 @@
 
       <label>
         Vehículo (opcional)
-        <select name="vehiculoId" [(ngModel)]="formData.vehiculoId">
+        <select name="vehiculoId" [(ngModel)]="formData.vehiculoId" (ngModelChange)="onFiltroSlotCambiado()">
           <option value="">Sin asignar</option>
           @for (v of vehiculos(); track v.id) {
             <option [value]="v.id">{{ v.placa }}</option>
@@ -67,7 +67,14 @@
 
       <label>
         Fecha
-        <input type="date" name="fecha" [(ngModel)]="formData.fecha" [min]="modo === 'crear' ? minFecha : null" required />
+        <input
+          type="date"
+          name="fecha"
+          [(ngModel)]="formData.fecha"
+          (ngModelChange)="onFiltroSlotCambiado()"
+          [min]="modo === 'crear' ? minFecha : null"
+          required
+        />
       </label>
       <label>
         Horario
@@ -77,7 +84,14 @@
             <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
           }
         </select>
-        <span class="ayuda-campo">Las clases duran 2 horas fijas; el horario de 1 a 2pm es el refrigerio.</span>
+        @if (cargandoSlots()) {
+          <span class="ayuda-campo">Comprobando disponibilidad…</span>
+        } @else {
+          <span class="ayuda-campo"
+            >Las clases duran 2 horas fijas (1 a 2pm es el refrigerio); solo se muestran los horarios libres para el
+            alumno, instructor y vehículo elegidos.</span
+          >
+        }
       </label>
     }
 

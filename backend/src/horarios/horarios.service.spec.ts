@@ -620,4 +620,88 @@ describe('HorariosService', () => {
       });
     });
   });
+
+  describe('bloquesLibres', () => {
+    const academiaId = 'academia-1';
+
+    it('retorna vacío en domingo', async () => {
+      const bloques = await service.bloquesLibres(academiaId, DOMINGO(0), {});
+      expect(bloques).toEqual([]);
+      expect(prisma.clase.findMany).not.toHaveBeenCalled();
+    });
+
+    it('sin filtros ni clases ese día, devuelve los 5 bloques', async () => {
+      prisma.clase.findMany.mockResolvedValue([]);
+      const bloques = await service.bloquesLibres(academiaId, LUNES(0), {});
+      expect(bloques).toEqual([7, 9, 11, 14, 16]);
+    });
+
+    it('excluye un bloque si el instructor elegido ya tiene clase ahí, pero no le importa a otro instructor', async () => {
+      prisma.clase.findMany.mockResolvedValue([
+        { alumnoId: 'otro-alumno', instructorId: 'instructor-1', vehiculoId: null, horaInicio: LUNES(9), horaFin: LUNES(11) },
+      ]);
+
+      const paraInstructor1 = await service.bloquesLibres(academiaId, LUNES(0), { instructorId: 'instructor-1' });
+      expect(paraInstructor1).toEqual([7, 11, 14, 16]);
+
+      const paraInstructor2 = await service.bloquesLibres(academiaId, LUNES(0), { instructorId: 'instructor-2' });
+      expect(paraInstructor2).toEqual([7, 9, 11, 14, 16]);
+    });
+
+    it('excluye un bloque si el alumno elegido ya tiene clase ahí, sin importar el instructor', async () => {
+      prisma.clase.findMany.mockResolvedValue([
+        { alumnoId: 'alumno-1', instructorId: 'instructor-9', vehiculoId: null, horaInicio: LUNES(14), horaFin: LUNES(16) },
+      ]);
+
+      const bloques = await service.bloquesLibres(academiaId, LUNES(0), { alumnoId: 'alumno-1', instructorId: 'instructor-1' });
+      expect(bloques).toEqual([7, 9, 11, 16]);
+    });
+
+    it('excluye un bloque si el vehículo elegido ya está asignado ahí', async () => {
+      prisma.clase.findMany.mockResolvedValue([
+        { alumnoId: 'otro', instructorId: 'otro', vehiculoId: 'vehiculo-1', horaInicio: LUNES(16), horaFin: LUNES(18) },
+      ]);
+
+      const bloques = await service.bloquesLibres(academiaId, LUNES(0), { vehiculoId: 'vehiculo-1' });
+      expect(bloques).toEqual([7, 9, 11, 14]);
+    });
+
+    it('no excluye por una clase que no se traslapa con el bloque', async () => {
+      prisma.clase.findMany.mockResolvedValue([
+        { alumnoId: 'alumno-1', instructorId: 'instructor-1', vehiculoId: null, horaInicio: LUNES(9), horaFin: LUNES(11) },
+      ]);
+
+      const bloques = await service.bloquesLibres(academiaId, LUNES(0), { alumnoId: 'alumno-1', instructorId: 'instructor-1' });
+      expect(bloques).toEqual([7, 11, 14, 16]);
+    });
+
+    it('con excluirClaseId, la propia clase no cuenta como choque (permite editar sin perder su horario)', async () => {
+      prisma.clase.findMany.mockImplementation((args: any) => {
+        // Simula que Prisma ya filtró la clase excluida (igual que la query real).
+        if (args.where.id?.not === 'clase-1') return Promise.resolve([]);
+        return Promise.resolve([
+          { alumnoId: 'alumno-1', instructorId: 'instructor-1', vehiculoId: null, horaInicio: LUNES(9), horaFin: LUNES(11) },
+        ]);
+      });
+
+      const bloques = await service.bloquesLibres(
+        academiaId,
+        LUNES(0),
+        { alumnoId: 'alumno-1', instructorId: 'instructor-1' },
+        'clase-1',
+      );
+      expect(bloques).toEqual([7, 9, 11, 14, 16]);
+      expect(prisma.clase.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ id: { not: 'clase-1' } }) }),
+      );
+    });
+
+    it('no ofrece un bloque que ya pasó', async () => {
+      prisma.clase.findMany.mockResolvedValue([]);
+      jest.setSystemTime(LUNES(12));
+
+      const bloques = await service.bloquesLibres(academiaId, LUNES(0), {});
+      expect(bloques).toEqual([14, 16]);
+    });
+  });
 });

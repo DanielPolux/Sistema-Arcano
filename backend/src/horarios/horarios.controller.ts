@@ -50,6 +50,24 @@ export class HorariosController {
     return this.service.huecosDisponibles(academiaId, alumnoId, new Date(fecha), Number(duracionMinutos));
   }
 
+  // Alimenta el <select> de horario del formulario de alta/edición: de los 5 bloques fijos,
+  // cuáles están libres para el alumno/instructor/vehículo ya elegidos ese día.
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Get('bloques-libres')
+  bloquesLibres(
+    @CurrentUser() user: JwtPayload,
+    @Query('fecha') fecha: string,
+    @Query('alumnoId') alumnoId?: string,
+    @Query('instructorId') instructorId?: string,
+    @Query('vehiculoId') vehiculoId?: string,
+    @Query('excluirClaseId') excluirClaseId?: string,
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    if (!academiaId) throw new ForbiddenException('academiaId requerido');
+    return this.service.bloquesLibres(academiaId, new Date(fecha), { alumnoId, instructorId, vehiculoId }, excluirClaseId);
+  }
+
   // Vista principal del calendario semanal (grilla lun-sáb, 7am-6pm) que consume el frontend
   @Get('semana')
   async findSemana(

@@ -44,4 +44,22 @@ export class HorariosService {
   agendarRapido(dto: AgendarRapido) {
     return this.http.post<Clase>(`${this.base}/agendar-rapido`, dto);
   }
+
+  /**
+   * De los 5 bloques fijos, cuáles siguen libres ese día para el alumno/instructor/vehículo ya
+   * elegidos en el formulario — alimenta el <select> de horario de ClaseFormModal.
+   * `excluirClaseId` se manda al editar, para que la clase no choque consigo misma.
+   */
+  bloquesLibres(
+    fecha: Date,
+    filtros: { alumnoId?: string; instructorId?: string; vehiculoId?: string },
+    excluirClaseId?: string,
+  ) {
+    const params: Record<string, string> = { fecha: fecha.toISOString() };
+    if (filtros.alumnoId) params['alumnoId'] = filtros.alumnoId;
+    if (filtros.instructorId) params['instructorId'] = filtros.instructorId;
+    if (filtros.vehiculoId) params['vehiculoId'] = filtros.vehiculoId;
+    if (excluirClaseId) params['excluirClaseId'] = excluirClaseId;
+    return this.http.get<number[]>(`${this.base}/bloques-libres`, { params });
+  }
 }
