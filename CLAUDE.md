@@ -108,11 +108,21 @@ just the schema change. The frontend's read-only reference for the fixed enums l
 Prisma schema.
 
 ### Horarios (scheduling) — the core domain logic
-`HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file:
-business-hours validation (Mon–Sat 7am–6pm — see `validarHorarioLaboral`), overlap checks for
-instructor/alumno/vehículo, `huecosDisponibles` (free-slot search) and `agendarRapido`
-(auto-assigns the least-loaded free instructor for a given slot, without the caller picking one).
-Both refuse to act if the alumno has no active plan or no remaining contracted hours
+`HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file.
+**Classes only fit into five fixed 2-hour blocks** — `HORAS_INICIO_VALIDAS = [7, 9, 11, 14, 16]`
+(1–2pm is the lunch break) — enforced by `validarHorarioLaboral`, which also checks Mon–Sat and
+`horaInicio < horaFin`. `rechazarSiEsPasado` separately blocks scheduling into the past. Both are
+skipped in `update()` when the resubmitted horario doesn't actually change (`seMueveElHorario`) —
+the edit form always resends `horaInicio`/`horaFin` even when only touching unrelated fields like
+`notas`, and a class with a "legacy" time (from before the fixed blocks existed, or genuinely in
+the past) must stay editable as long as it isn't being rescheduled. `ClaseFormModal` mirrors this:
+a date `<input>` + a `<select>` of the five blocks (plus the class's own legacy time as an extra
+option if it doesn't match one, labeled "(horario anterior)") instead of a free time picker, with
+the same "did the horario move" check before calling the API. Overlap checks for
+instructor/alumno/vehículo, `huecosDisponibles` (free-slot search, now just filters the five fixed
+blocks instead of a 30-min grid) and `agendarRapido` (auto-assigns the least-loaded free instructor
+for a given slot, without the caller picking one) round out the service. Both `huecosDisponibles`/
+`agendarRapido` refuse to act if the alumno has no active plan or no remaining contracted hours
 (`calcularHorasDisponibles`), unlike the general `create`/`update` endpoints (used by the admin
 calendar UI and `ClaseFormModal`), which do **not** enforce the hours-available check — that's
 intentional, so admins can still book outside the plan on purpose. The frontend currently only

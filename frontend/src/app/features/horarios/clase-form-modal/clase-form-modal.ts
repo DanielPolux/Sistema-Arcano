@@ -25,32 +25,64 @@ const ESTADOS_CLASE = [
 const TIPOS_PRACTICA = Object.values(TipoPractica);
 const NIVELES_EVALUACION = Object.values(NivelEvaluacion);
 
-// Una clase siempre dura 2 horas por defecto (ver README) — se usa tanto para prellenar
-// al abrir el formulario como para el auto-ajuste al cambiar la hora de inicio.
+// Bloques fijos de 2 horas en los que se puede agendar una clase — mismos que valida el backend
+// (ver HORAS_INICIO_VALIDAS en horarios.service.ts). No hay horario libre: solo se puede elegir
+// uno de estos cinco (nótese el hueco de 1 a 2pm = refrigerio).
+const HORAS_INICIO_VALIDAS = [7, 9, 11, 14, 16];
 const DURACION_DEFECTO_HORAS = 2;
+
+interface OpcionSlot {
+  valor: number;
+  etiqueta: string;
+}
 
 interface ClaseFormData {
   alumnoId: string;
   instructorId: string;
   vehiculoId: string; // '' = sin vehículo asignado
-  horaInicio: string; // valor de <input type="datetime-local">
-  horaFin: string;
+  fecha: string; // valor de <input type="date">, yyyy-MM-dd
+  horaInicio: number | ''; // una de HORAS_INICIO_VALIDAS
   tipoPractica: TipoPractica;
   notas: string;
   estado: EstadoClase;
 }
 
-/** Formatea un Date al formato que espera <input type="datetime-local">, en hora local. */
-function toDatetimeLocal(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function formatoHora12(hora: number): string {
+  const periodo = hora < 12 ? 'am' : 'pm';
+  const hora12 = hora % 12 === 0 ? 12 : hora % 12;
+  return `${hora12}:00${periodo}`;
 }
 
-function proximaHoraRedonda(): Date {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() < 30 ? 30 : 0, 0, 0);
-  if (d.getMinutes() === 0) d.setHours(d.getHours() + 1);
-  return d;
+function etiquetaSlot(hora: number): string {
+  return `${formatoHora12(hora)} - ${formatoHora12(hora + DURACION_DEFECTO_HORAS)}`;
+}
+
+/** "Hoy" en fecha local (yyyy-MM-dd) — ver nota de zona horaria en inscripciones.ts. */
+function toFechaLocal(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** El primer bloque cuyo inicio cae en o después de `referencia`, en el mismo día de `referencia`. */
+function slotDesde(referencia: Date): { fecha: Date; hora: number } {
+  const horaReferencia = referencia.getHours() + referencia.getMinutes() / 60;
+  const hora = HORAS_INICIO_VALIDAS.find((h) => h >= horaReferencia);
+  return hora !== undefined
+    ? { fecha: referencia, hora }
+    : { fecha: referencia, hora: HORAS_INICIO_VALIDAS[HORAS_INICIO_VALIDAS.length - 1] };
+}
+
+/** Próximo bloque disponible desde ahora — si ya pasaron todos los de hoy, el primero de mañana. */
+function proximoSlotDisponible(): { fecha: Date; hora: number } {
+  const ahora = new Date();
+  const horaActual = ahora.getHours() + ahora.getMinutes() / 60;
+  const horaHoy = HORAS_INICIO_VALIDAS.find((h) => h > horaActual);
+  if (horaHoy !== undefined) return { fecha: ahora, hora: horaHoy };
+
+  const manana = new Date(ahora);
+  manana.setDate(manana.getDate() + 1);
+  if (manana.getDay() === 0) manana.setDate(manana.getDate() + 1); // domingo -> lunes
+  return { fecha: manana, hora: HORAS_INICIO_VALIDAS[0] };
 }
 
 /**
@@ -89,10 +121,10 @@ export class ClaseFormModal implements OnInit {
   error = signal<string | null>(null);
   formData: ClaseFormData = this.formVacio();
 
-  // Cota mínima para el <input datetime-local> de inicio, fijada al abrir el formulario — solo
-  // se aplica en modo 'crear' (ver plantilla); al editar, una clase ya pasada debe poder seguir
-  // editándose mientras no se reprograme, igual que valida el backend (rechazarSiEsPasado).
-  readonly minFechaHora = toDatetimeLocal(new Date());
+  // Cota mínima para el <input type="date">, fijada al abrir el formulario — solo se aplica en
+  // modo 'crear' (ver plantilla); al editar, una clase ya pasada debe poder seguir editándose
+  // mientras no se reprograme, igual que valida el backend (rechazarSiEsPasado).
+  readonly minFecha = toFechaLocal(new Date());
 
   alumnos = signal<Alumno[]>([]);
   instructores = signal<Instructor[]>([]);
@@ -115,32 +147,38 @@ export class ClaseFormModal implements OnInit {
     }
 
     if (this.clase) {
+      const inicio = new Date(this.clase.horaInicio);
       this.formData = {
         alumnoId: this.clase.alumno.id,
         instructorId: this.clase.instructor.id,
         vehiculoId: this.clase.vehiculo?.id ?? '',
-        horaInicio: toDatetimeLocal(new Date(this.clase.horaInicio)),
-        horaFin: toDatetimeLocal(new Date(this.clase.horaFin)),
+        fecha: toFechaLocal(inicio),
+        horaInicio: inicio.getHours(),
         tipoPractica: this.clase.tipoPractica,
         notas: this.clase.notas ?? '',
         estado: this.clase.estado,
       };
     } else {
-      const inicio = this.horaInicioSugerida ?? proximaHoraRedonda();
+      const { fecha, hora } = this.horaInicioSugerida ? slotDesde(this.horaInicioSugerida) : proximoSlotDisponible();
       this.formData = {
         ...this.formVacio(),
         alumnoId: this.alumnoFijo?.id ?? '',
-        horaInicio: toDatetimeLocal(inicio),
-        horaFin: toDatetimeLocal(new Date(inicio.getTime() + DURACION_DEFECTO_HORAS * 3600000)),
+        fecha: toFechaLocal(fecha),
+        horaInicio: hora,
       };
     }
   }
 
-  /** Al elegir la hora de inicio, se propone un turno de 2 horas; el fin se puede ajustar a mano después. */
-  onHoraInicioChange() {
-    const inicio = new Date(this.formData.horaInicio);
-    if (isNaN(inicio.getTime())) return;
-    this.formData.horaFin = toDatetimeLocal(new Date(inicio.getTime() + DURACION_DEFECTO_HORAS * 3600000));
+  // Bloques seleccionables en el <select>. Si la clase que se está editando tiene un horario
+  // "legado" (de antes de que existieran los bloques fijos, ej. 8am) se agrega como opción extra
+  // para no perder el valor actual — no se ofrece para clases nuevas.
+  get opcionesSlot(): OpcionSlot[] {
+    const base = HORAS_INICIO_VALIDAS.map((valor) => ({ valor, etiqueta: etiquetaSlot(valor) }));
+    const actual = this.formData.horaInicio;
+    if (actual === '' || HORAS_INICIO_VALIDAS.includes(actual)) return base;
+    return [...base, { valor: actual, etiqueta: `${etiquetaSlot(actual)} (horario anterior)` }].sort(
+      (a, b) => a.valor - b.valor,
+    );
   }
 
   guardar() {
@@ -167,12 +205,11 @@ export class ClaseFormModal implements OnInit {
       return;
     }
 
-    const horaInicio = new Date(this.formData.horaInicio);
-    const horaFin = new Date(this.formData.horaFin);
-    if (isNaN(horaInicio.getTime()) || isNaN(horaFin.getTime()) || horaInicio >= horaFin) {
-      this.error.set('Revisa las fechas: la hora de inicio debe ser antes que la de fin.');
+    if (!this.formData.fecha || this.formData.horaInicio === '') {
+      this.error.set('Selecciona la fecha y el horario de la clase.');
       return;
     }
+    const { horaInicio, horaFin } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
     if (horaInicio < new Date() && this.seEstaMoviendoElHorario(horaInicio, horaFin)) {
       this.error.set('No se pueden programar clases en una fecha u hora que ya pasó.');
       return;
@@ -203,8 +240,16 @@ export class ClaseFormModal implements OnInit {
     }
   }
 
+  /** Combina la fecha (yyyy-MM-dd) y la hora del bloque elegido en los Date de inicio/fin (+2h). */
+  private construirRango(fecha: string, hora: number): { horaInicio: Date; horaFin: Date } {
+    const [anio, mes, dia] = fecha.split('-').map(Number);
+    const horaInicio = new Date(anio, mes - 1, dia, hora, 0, 0, 0);
+    const horaFin = new Date(horaInicio.getTime() + DURACION_DEFECTO_HORAS * 3600000);
+    return { horaInicio, horaFin };
+  }
+
   // true si es una clase nueva, o si el horario cambió respecto al de la clase existente —
-  // ver nota en minFechaHora: no se debe bloquear guardar una clase ya pasada si no se la mueve.
+  // ver nota en minFecha: no se debe bloquear guardar una clase ya pasada si no se la mueve.
   private seEstaMoviendoElHorario(horaInicio: Date, horaFin: Date): boolean {
     if (!this.clase) return true;
     return horaInicio.getTime() !== new Date(this.clase.horaInicio).getTime() || horaFin.getTime() !== new Date(this.clase.horaFin).getTime();
@@ -239,8 +284,8 @@ export class ClaseFormModal implements OnInit {
       alumnoId: '',
       instructorId: '',
       vehiculoId: '',
+      fecha: '',
       horaInicio: '',
-      horaFin: '',
       tipoPractica: TipoPractica.VIA_PUBLICA,
       notas: '',
       estado: EstadoClase.PROGRAMADA,

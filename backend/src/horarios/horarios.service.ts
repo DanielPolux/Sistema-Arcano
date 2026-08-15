@@ -5,9 +5,16 @@ import { CreateClaseDto } from './dto/create-clase.dto';
 import { UpdateClaseDto } from './dto/update-clase.dto';
 import { AgendarRapidoDto } from './dto/agendar-rapido.dto';
 
-const HORA_APERTURA = 7; // 7:00 am
-const HORA_CIERRE = 18; // 6:00 pm
-const PASO_MINUTOS = 30; // granularidad de los huecos candidatos
+// Bloques fijos de 2 horas en los que se puede dictar una clase — no hay franjas libres entre
+// medio, solo se puede empezar en una de estas horas (nótese el hueco de 13 a 14 = refrigerio).
+const HORAS_INICIO_VALIDAS = [7, 9, 11, 14, 16];
+const DURACION_BLOQUE_MINUTOS = 120;
+
+function formatoHora12(hora: number): string {
+  const periodo = hora < 12 ? 'am' : 'pm';
+  const hora12 = hora % 12 === 0 ? 12 : hora % 12;
+  return `${hora12}:00${periodo}`;
+}
 
 const INCLUDE_RELACIONES = {
   alumno: { select: { id: true, nombre: true } },
@@ -32,7 +39,10 @@ function inicioDeSemana(fecha: Date): Date {
 export class HorariosService {
   constructor(private prisma: PrismaService) {}
 
-  /** Valida que la clase caiga lunes-sábado, entre 7am y 6pm, que inicio < fin, y que no sea en el pasado. */
+  /**
+   * Valida que la clase caiga lunes-sábado y en uno de los bloques fijos de 2 horas
+   * (HORAS_INICIO_VALIDAS) — no se agenda a cualquier hora suelta, solo en esos horarios.
+   */
   private validarHorarioLaboral(horaInicio: Date, horaFin: Date) {
     if (horaInicio >= horaFin) {
       throw new BadRequestException('horaInicio debe ser antes que horaFin');
@@ -41,10 +51,12 @@ export class HorariosService {
     if (dia === 0) {
       throw new BadRequestException('Las clases solo se programan de lunes a sábado');
     }
-    const inicioMin = horaInicio.getHours() + horaInicio.getMinutes() / 60;
-    const finMin = horaFin.getHours() + horaFin.getMinutes() / 60;
-    if (inicioMin < HORA_APERTURA || finMin > HORA_CIERRE) {
-      throw new BadRequestException('Las clases solo se programan entre 7:00am y 6:00pm');
+    const duracionMinutos = (horaFin.getTime() - horaInicio.getTime()) / 60000;
+    const esHoraValida = horaInicio.getMinutes() === 0 && HORAS_INICIO_VALIDAS.includes(horaInicio.getHours());
+    if (!esHoraValida || duracionMinutos !== DURACION_BLOQUE_MINUTOS) {
+      throw new BadRequestException(
+        `Las clases se agendan en bloques fijos de 2 horas, empezando a las ${HORAS_INICIO_VALIDAS.map(formatoHora12).join(', ')}`,
+      );
     }
   }
 
@@ -140,11 +152,16 @@ export class HorariosService {
   }
 
   /**
-   * Bloques de `duracionMinutos` libres para un alumno en un día dado: el alumno no debe
-   * tener clase ya en ese horario, y debe existir al menos un instructor sin choque.
-   * Pensado para agendar desde la ficha del alumno ("dame el próximo hueco de 2 horas").
+   * De los bloques fijos de 2 horas (HORAS_INICIO_VALIDAS), los que están libres para un alumno
+   * en un día dado: el alumno no debe tener clase ya en ese horario, y debe existir al menos un
+   * instructor sin choque. Pensado para agendar desde la ficha del alumno ("dame el próximo
+   * hueco de 2 horas"). `duracionMinutos` se mantiene por compatibilidad del endpoint, pero como
+   * ya no hay franjas libres (solo los bloques fijos) cualquier valor que no sea 120 no tiene
+   * huecos que ofrecer.
    */
   async huecosDisponibles(academiaId: string, alumnoId: string, fecha: Date, duracionMinutos: number) {
+    if (duracionMinutos !== DURACION_BLOQUE_MINUTOS) return [];
+
     const { disponibles } = await this.calcularHorasDisponibles(alumnoId);
     if (disponibles < duracionMinutos / 60) return []; // sin plan vigente u horas agotadas
 
@@ -167,9 +184,9 @@ export class HorariosService {
     const ahora = new Date();
     const huecos: { horaInicio: Date; horaFin: Date; instructoresDisponibles: number }[] = [];
 
-    for (let minutos = HORA_APERTURA * 60; minutos + duracionMinutos <= HORA_CIERRE * 60; minutos += PASO_MINUTOS) {
+    for (const hora of HORAS_INICIO_VALIDAS) {
       const horaInicio = new Date(inicioDia);
-      horaInicio.setMinutes(minutos);
+      horaInicio.setHours(hora, 0, 0, 0);
       const horaFin = new Date(horaInicio.getTime() + duracionMinutos * 60000);
       if (horaInicio < ahora) continue; // no ofrecer horarios que ya pasaron
 
@@ -305,12 +322,14 @@ export class HorariosService {
     const horaFin = dto.horaFin ? new Date(dto.horaFin) : actual.horaFin;
 
     if (dto.horaInicio || dto.horaFin) {
-      this.validarHorarioLaboral(horaInicio, horaFin);
       // El formulario de edición reenvía horaInicio/horaFin aunque no se hayan tocado (p. ej. al
-      // corregir solo las notas de una clase ya pasada) — el rechazo por fecha pasada solo debe
-      // aplicar cuando el horario realmente se está moviendo a uno nuevo, no al reenviar el mismo.
+      // corregir solo las notas de una clase ya pasada) — tanto el formato (bloques fijos) como
+      // el rechazo por fecha pasada solo deben aplicar cuando el horario realmente se está
+      // moviendo a uno nuevo, no al reenviar el mismo. Si no, una clase con un horario "legado"
+      // (de antes de que existieran los bloques fijos) quedaría imposible de editar.
       const seMueveElHorario = horaInicio.getTime() !== actual.horaInicio.getTime() || horaFin.getTime() !== actual.horaFin.getTime();
       if (seMueveElHorario) {
+        this.validarHorarioLaboral(horaInicio, horaFin);
         this.rechazarSiEsPasado(horaInicio);
       }
       await this.validarSinTraslape(

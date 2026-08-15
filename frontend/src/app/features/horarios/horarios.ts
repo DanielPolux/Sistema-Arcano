@@ -98,6 +98,15 @@ export class Horarios implements OnInit {
     selectable: true,
     selectMirror: true,
     unselectAuto: true,
+    // Solo hay 5 bloques fijos de 2h para agendar (7, 9, 11, 2pm, 4pm — ver HORAS_INICIO_VALIDAS
+    // en horarios.service.ts y clase-form-modal.ts); el de 1-2pm es el refrigerio. Esto solo
+    // sombrea esa franja y evita arrastrar una selección sobre ella — la hora exacta del bloque
+    // se termina de elegir en el propio formulario (select), no arrastrando en el calendario.
+    businessHours: [
+      { daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '07:00', endTime: '13:00' },
+      { daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '18:00' },
+    ],
+    selectConstraint: 'businessHours',
     events: [],
     eventContent: renderContenidoClase,
     select: (info) => this.onSelect(info),

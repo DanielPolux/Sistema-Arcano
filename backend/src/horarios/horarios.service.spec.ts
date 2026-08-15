@@ -102,22 +102,43 @@ describe('HorariosService', () => {
       ).rejects.toThrow(/lunes a sábado/);
     });
 
-    it('rechaza clases fuera de 7am-6pm', async () => {
+    it('rechaza una hora de inicio que no es uno de los bloques fijos', async () => {
+      // 6am: antes de que abra
       await expect(
         service.create({
           ...dtoBase,
           horaInicio: LUNES(6).toISOString(),
           horaFin: LUNES(8).toISOString(),
         }),
-      ).rejects.toThrow(/7:00am y 6:00pm/);
+      ).rejects.toThrow(/bloques fijos/);
 
+      // 1pm: es el refrigerio (1 a 2pm), no un bloque válido
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(13).toISOString(),
+          horaFin: LUNES(15).toISOString(),
+        }),
+      ).rejects.toThrow(/bloques fijos/);
+
+      // 5pm: no es uno de los horarios fijos (el último bloque empieza a las 4pm)
       await expect(
         service.create({
           ...dtoBase,
           horaInicio: LUNES(17).toISOString(),
           horaFin: LUNES(19).toISOString(),
         }),
-      ).rejects.toThrow(/7:00am y 6:00pm/);
+      ).rejects.toThrow(/bloques fijos/);
+    });
+
+    it('rechaza una duración distinta de 2 horas aunque la hora de inicio sea válida', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(10).toISOString(),
+        }),
+      ).rejects.toThrow(/bloques fijos/);
     });
 
     it('rechaza si el instructor ya tiene una clase traslapada', async () => {
@@ -226,6 +247,18 @@ describe('HorariosService', () => {
       );
     }
 
+    it('retorna vacío si se pide una duración distinta de 2 horas (ya no hay franjas libres, solo bloques fijos)', async () => {
+      mockHorasDisponibles(10);
+
+      const huecos = await service.huecosDisponibles(
+        academiaId,
+        alumnoId,
+        LUNES(0),
+        60,
+      );
+      expect(huecos).toEqual([]);
+    });
+
     it('retorna vacío si el alumno no tiene horas disponibles', async () => {
       mockHorasDisponibles(0);
 
@@ -284,7 +317,7 @@ describe('HorariosService', () => {
         academiaId,
         alumnoId,
         LUNES(0),
-        60,
+        120,
       );
 
       // Ningún hueco debería solapar 9-11 con el alumno.
@@ -313,7 +346,7 @@ describe('HorariosService', () => {
         academiaId,
         alumnoId,
         LUNES(0),
-        60,
+        120,
       );
 
       expect(
@@ -487,8 +520,8 @@ describe('HorariosService', () => {
       prisma.clase.findFirst.mockResolvedValue(null);
       prisma.clase.update.mockResolvedValue(claseActual);
 
-      const nuevoInicio = LUNES(10).toISOString();
-      const nuevoFin = LUNES(12).toISOString();
+      const nuevoInicio = LUNES(14).toISOString();
+      const nuevoFin = LUNES(16).toISOString();
       await service.update('clase-1', academiaId, {
         horaInicio: nuevoInicio,
         horaFin: nuevoFin,
@@ -508,11 +541,30 @@ describe('HorariosService', () => {
 
       await expect(
         service.update('clase-1', academiaId, {
-          horaInicio: LUNES(10).toISOString(),
-          horaFin: LUNES(12).toISOString(),
+          horaInicio: LUNES(14).toISOString(),
+          horaFin: LUNES(16).toISOString(),
         }),
       ).rejects.toThrow('El instructor ya tiene una clase en ese horario');
       expect(prisma.clase.update).not.toHaveBeenCalled();
+    });
+
+    it('permite editar (sin mover el horario) una clase con horario "legado" que ya no calza con los bloques fijos', async () => {
+      // Clase creada antes de que existieran los bloques fijos de 2h, a las 8-10am (no es uno
+      // de los horarios válidos hoy). Debe poder seguir editándose mientras no se reprograme.
+      const claseLegado = { ...claseActual, horaInicio: LUNES(8), horaFin: LUNES(10) };
+      prisma.clase.findUnique.mockResolvedValue(claseLegado);
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.update.mockResolvedValue({ ...claseLegado, notas: 'corregido' });
+
+      await expect(
+        service.update('clase-1', academiaId, {
+          horaInicio: LUNES(8).toISOString(),
+          horaFin: LUNES(10).toISOString(),
+          notas: 'corregido',
+        }),
+      ).resolves.toBeDefined();
+
+      expect(prisma.clase.update).toHaveBeenCalled();
     });
 
     it('permite editar una clase ya pasada si el horario reenviado no cambia', async () => {
@@ -541,7 +593,7 @@ describe('HorariosService', () => {
 
       await expect(
         service.update('clase-1', academiaId, {
-          horaInicio: LUNES(12).toISOString(), // otro horario, pero igual antes de "ahora" (3pm)
+          horaInicio: LUNES(11).toISOString(), // otro bloque válido, pero igual antes de "ahora" (3pm)
           horaFin: LUNES(13).toISOString(),
         }),
       ).rejects.toThrow(/ya pasó/);

@@ -66,20 +66,18 @@
       </label>
 
       <label>
-        Inicio
-        <input
-          type="datetime-local"
-          name="horaInicio"
-          [(ngModel)]="formData.horaInicio"
-          (change)="onHoraInicioChange()"
-          [min]="modo === 'crear' ? minFechaHora : null"
-          required
-        />
+        Fecha
+        <input type="date" name="fecha" [(ngModel)]="formData.fecha" [min]="modo === 'crear' ? minFecha : null" required />
       </label>
       <label>
-        Fin
-        <input type="datetime-local" name="horaFin" [(ngModel)]="formData.horaFin" required />
-        <span class="ayuda-campo">Se propone un turno de 2 horas al elegir el inicio; puedes ajustarlo.</span>
+        Horario
+        <select name="horaInicio" [(ngModel)]="formData.horaInicio" required>
+          <option [ngValue]="''" disabled>Selecciona un horario</option>
+          @for (s of opcionesSlot; track s.valor) {
+            <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
+          }
+        </select>
+        <span class="ayuda-campo">Las clases duran 2 horas fijas; el horario de 1 a 2pm es el refrigerio.</span>
       </label>
     }
 
