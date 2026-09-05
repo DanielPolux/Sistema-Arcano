@@ -32,6 +32,13 @@ Sistema-Arcano/
 
 ## Puesta en marcha
 
+### Entrega a una computadora Windows sin internet
+
+El instalador local y su guía se generan en `entrega/`. Incluyen servidor,
+interfaz y PostgreSQL independientes del entorno de desarrollo, asistente de
+primera configuración y respaldos. Ver [empaquetado Windows](packaging/windows/README.md)
+para construir, probar y actualizar la entrega. Los pasos siguientes son para desarrollo.
+
 ### 1. Base de datos
 
 ```bash

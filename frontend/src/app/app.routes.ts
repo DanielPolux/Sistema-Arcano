@@ -14,6 +14,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'reportes',
+        loadComponent: () => import('./features/reportes/reportes').then(m => m.Reportes),
+        canActivate: [roleGuard([Rol.ADMIN_ACADEMIA])],
+      },
+      {
         path: 'academias',
         loadComponent: () => import('./features/academias/academias').then(m => m.Academias),
         canActivate: [roleGuard([Rol.SUPER_ADMIN])],

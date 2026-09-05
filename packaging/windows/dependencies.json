@@ -1,0 +1,6 @@
+[
+  {"file":"postgresql.zip","url":"https://sbp.enterprisedb.com/getfile.jsp?fileid=1260491","sha256":"4b8db0930c38f6ef845db919551dedda3b6b845aeb0927b3d79a6e8e9e4537cf","version":"PostgreSQL 17.11 Windows x64"},
+  {"file":"node.zip","url":"https://nodejs.org/dist/v24.19.0/node-v24.19.0-win-x64.zip","sha256":"57f71ab3652e797d84acddc79c81cc9ff1c6ddb2a1974cdb83f00fee9bff4c73","version":"Node.js 24.19.0 Windows x64"},
+  {"file":"nsis.7z","url":"https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z","sha256":"9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa","version":"NSIS 3.0.4.1 (Electron Builder distribution)"},
+  {"file":"vc_redist.x64.exe","url":"https://aka.ms/vs/17/release/vc_redist.x64.exe","sha256":"cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b","version":"Microsoft Visual C++ x64 (signed installer)"}
+]
