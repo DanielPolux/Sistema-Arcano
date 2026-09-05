@@ -32,20 +32,15 @@ export class ReportesService {
     const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const inicioProxMes = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
-    const [alumnosActivos, instructoresActivos, clasesHoy, clasesSemana, ingresosPorEstado, inscripcionesActivas, clasesDelMes] =
+    const [alumnosActivos, instructoresActivos, clasesHoy, clasesSemana, inscripcionesActivas, clasesDelMes] =
       await Promise.all([
         this.prisma.alumno.count({ where: { ...where, activo: true } }),
         this.prisma.instructor.count({ where: { ...where, activo: true } }),
         this.prisma.clase.count({ where: { ...where, horaInicio: { gte: hoy, lt: manana } } }),
         this.prisma.clase.count({ where: { ...where, horaInicio: { gte: lunesEstaSemana, lt: lunesProxSemana } } }),
-        this.prisma.inscripcion.groupBy({
-          by: ['estadoPago'],
-          where: { ...where, activo: true },
-          _sum: { monto: true },
-        }),
         this.prisma.inscripcion.findMany({
           where: { ...where, activo: true },
-          select: { plan: { select: { horasViaPublica: true, horasCircuito: true } } },
+          select: { id: true, monto: true, estadoPago: true, plan: { select: { horasViaPublica: true, horasCircuito: true } } },
         }),
         this.prisma.clase.findMany({
           where: { ...where, estado: EstadoClase.COMPLETADA, horaInicio: { gte: inicioMes, lt: inicioProxMes } },
@@ -53,13 +48,32 @@ export class ReportesService {
         }),
       ]);
 
+    // Igual que InscripcionesService.conSaldos: el monto pactado no basta, hay que sumar el libro
+    // de pagos real (Pago no anulados) para saber cuánto se cobró de verdad. Antes esto agrupaba
+    // por estadoPago y sumaba el monto pactado completo de cada inscripción — subestimaba
+    // "pendiente" (ignoraba el saldo que aún deben las inscripciones PARCIAL) y "pagado" (ignoraba
+    // lo ya cobrado en esas mismas inscripciones), al punto de mostrar S/0 en ambos si ninguna
+    // inscripción activa estaba 100% pagada o 100% sin pagar.
+    const pagosPorInscripcion = inscripcionesActivas.length
+      ? await this.prisma.pago.groupBy({
+          by: ['inscripcionId'],
+          where: { inscripcionId: { in: inscripcionesActivas.map((i) => i.id) }, anulado: false },
+          _sum: { monto: true },
+        })
+      : [];
+    const pagadoPorInscripcion = new Map(pagosPorInscripcion.map((p) => [p.inscripcionId, Number(p._sum.monto ?? 0)]));
+
     const ingresos = { pagado: 0, parcial: 0, pendiente: 0 };
-    for (const fila of ingresosPorEstado) {
-      const monto = Number(fila._sum.monto ?? 0);
-      if (fila.estadoPago === EstadoPago.PAGADO) ingresos.pagado = monto;
-      else if (fila.estadoPago === EstadoPago.PARCIAL) ingresos.parcial = monto;
-      else if (fila.estadoPago === EstadoPago.PENDIENTE) ingresos.pendiente = monto;
+    for (const i of inscripcionesActivas) {
+      const monto = Number(i.monto);
+      const totalPagado = pagadoPorInscripcion.get(i.id) ?? 0;
+      ingresos.pagado += totalPagado;
+      ingresos.pendiente += Math.max(monto - totalPagado, 0);
+      // Informativo, no se suma a pagado/pendiente: cuánto vale en total lo que hoy está "a medias".
+      if (i.estadoPago === EstadoPago.PARCIAL) ingresos.parcial += monto;
     }
+    ingresos.pagado = Math.round(ingresos.pagado * 100) / 100;
+    ingresos.pendiente = Math.round(ingresos.pendiente * 100) / 100;
 
     const horasContratadas = inscripcionesActivas.reduce(
       (acc, i) => acc + i.plan.horasViaPublica + i.plan.horasCircuito,
@@ -166,10 +180,13 @@ export class ReportesService {
       select: { horaInicio: true, horaFin: true, estado: true },
     });
 
-    const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    // Empieza en lunes (igual que el resto de la app, ver inicioDeSemana) y termina en domingo —
+    // la academia ya trabaja los 7 días (ver HorariosService), así que domingo no se descarta.
+    const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    const diaJsPorNombre = [1, 2, 3, 4, 5, 6, 0]; // Date#getDay(): 0 = domingo
     const porDia = dias.map((nombre, idx) => ({
       dia: nombre,
-      totalClases: clases.filter((c) => c.horaInicio.getDay() === idx).length,
+      totalClases: clases.filter((c) => c.horaInicio.getDay() === diaJsPorNombre[idx]).length,
     }));
 
     const totalSlots = clases.length;
@@ -178,7 +195,7 @@ export class ReportesService {
     return {
       totalClases: totalSlots,
       canceladas,
-      porDia: porDia.filter((d) => d.dia !== 'Domingo'),
+      porDia,
     };
   }
 }

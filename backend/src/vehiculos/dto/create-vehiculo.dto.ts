@@ -7,19 +7,19 @@ export class CreateVehiculoDto {
 
   @IsOptional()
   @IsString()
-  marca?: string;
+  marca?: string | null;
 
   @IsOptional()
   @IsString()
-  modelo?: string;
+  modelo?: string | null;
 
   @IsOptional()
   @IsString()
-  transmision?: string;
+  transmision?: string | null;
 
   @IsOptional()
   @IsString()
-  instructorId?: string;
+  instructorId?: string | null;
 
   @IsOptional()
   @IsString()

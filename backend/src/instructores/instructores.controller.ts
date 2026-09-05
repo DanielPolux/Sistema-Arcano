@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -24,44 +34,83 @@ export class InstructoresController {
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Get()
-  findAll(@CurrentUser() user: JwtPayload, @Query('academiaId') academiaId?: string) {
-    if (user.rol === Rol.SUPER_ADMIN) return this.service.findAll(academiaId ?? null);
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query('academiaId') academiaId?: string,
+  ) {
+    if (user.rol === Rol.SUPER_ADMIN)
+      return this.service.findAll(academiaId ?? null);
     return this.service.findAll(user.academiaId);
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.findOne(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.findOne(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Get(':id/horas')
-  horas(@Param('id') id: string, @Query('desde') desde: string, @Query('hasta') hasta: string) {
-    return this.service.horasEnRango(id, new Date(desde), new Date(hasta));
+  horas(
+    @Param('id') id: string,
+    @Query('desde') desde: string,
+    @Query('hasta') hasta: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.service.horasEnRango(
+      id,
+      new Date(desde),
+      new Date(hasta),
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateInstructorDto, @CurrentUser() user: JwtPayload) {
-    return this.service.update(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateInstructorDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.service.update(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+      dto,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.remove(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.remove(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Post(':id/usuario')
-  crearUsuario(@Param('id') id: string, @Body() dto: CrearUsuarioInstructorDto, @CurrentUser() user: JwtPayload) {
-    return this.service.crearUsuario(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  crearUsuario(
+    @Param('id') id: string,
+    @Body() dto: CrearUsuarioInstructorDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.service.crearUsuario(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+      dto,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Delete(':id/usuario')
   desvincularUsuario(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.desvincularUsuario(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.desvincularUsuario(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 }

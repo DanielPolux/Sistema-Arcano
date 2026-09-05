@@ -4,41 +4,81 @@
       <path d="M12 3h6a2 2 0 0 1 2 2v6L11 20l-8-8L12 3z" />
       <circle cx="16" cy="8" r="1.4" />
     </svg>
-    <button actions (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+    <button
+      [disabled]="operacion.pendiente()"
+      actions
+      (click)="mostrarForm() ? cancelar() : abrirNuevo()"
+    >
       {{ mostrarForm() ? 'Cancelar' : '+ Nuevo plan' }}
     </button>
   </app-page-header>
+  @if (operacion.error()) {
+    <p class="config-error" role="alert">{{ operacion.error() }}</p>
+  }
+  @if (operacion.pendiente()) {
+    <p role="status">Guardando cambios…</p>
+  }
 
   @if (mostrarForm()) {
     <form class="form-card" (ngSubmit)="guardar()">
       <label class="col-2">
         Nombre
-        <input name="nombre" [(ngModel)]="form.nombre" required placeholder="Plan Básico" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="nombre"
+          [(ngModel)]="form.nombre"
+          required
+          placeholder="Plan Básico"
+        />
       </label>
 
       <label class="col-2">
         Descripción
-        <input name="descripcion" [(ngModel)]="form.descripcion" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="descripcion"
+          [(ngModel)]="form.descripcion"
+        />
       </label>
 
       <label>
         Horas vía pública
-        <input name="horasViaPublica" type="number" min="0" [(ngModel)]="form.horasViaPublica" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="horasViaPublica"
+          type="number"
+          min="0"
+          [(ngModel)]="form.horasViaPublica"
+        />
       </label>
 
       <label>
         Horas circuito
-        <input name="horasCircuito" type="number" min="0" [(ngModel)]="form.horasCircuito" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="horasCircuito"
+          type="number"
+          min="0"
+          [(ngModel)]="form.horasCircuito"
+        />
       </label>
 
       <label>
         Precio (S/)
-        <input name="precio" type="number" min="0" step="0.01" [(ngModel)]="form.precio" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="precio"
+          type="number"
+          min="0"
+          step="0.01"
+          [(ngModel)]="form.precio"
+        />
       </label>
 
       <label class="col-2">
         Servicios incluidos (uno por línea)
         <textarea
+          [disabled]="operacion.pendiente()"
           name="serviciosTexto"
           rows="4"
           [(ngModel)]="form.serviciosTexto"
@@ -46,7 +86,9 @@
         ></textarea>
       </label>
 
-      <button type="submit" class="col-2">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+      <button [disabled]="operacion.pendiente()" type="submit" class="col-2">
+        {{ editandoId() ? 'Guardar cambios' : 'Guardar' }}
+      </button>
     </form>
   }
 
@@ -66,7 +108,9 @@
 
         <div class="horas">
           <span>{{ p.totalHoras }} horas totales</span>
-          <span class="detalle">{{ p.horasViaPublica }} vía pública · {{ p.horasCircuito }} circuito</span>
+          <span class="detalle"
+            >{{ p.horasViaPublica }} vía pública · {{ p.horasCircuito }} circuito</span
+          >
         </div>
 
         <div class="precio">{{ formatoPrecio(p.precio) }}</div>
@@ -80,8 +124,15 @@
         }
 
         <div class="acciones">
-          <button type="button" (click)="abrirEdicion(p)">Editar</button>
-          <button type="button" class="secundario" (click)="alternarActivo(p)">
+          <button [disabled]="operacion.pendiente()" type="button" (click)="abrirEdicion(p)">
+            Editar
+          </button>
+          <button
+            [disabled]="operacion.pendiente()"
+            type="button"
+            class="secundario"
+            (click)="alternarActivo(p)"
+          >
             {{ p.activo ? 'Desactivar' : 'Reactivar' }}
           </button>
         </div>

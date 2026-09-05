@@ -1,4 +1,12 @@
-import { IsArray, IsInt, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreatePlanDto {
   @IsString()
@@ -7,7 +15,7 @@ export class CreatePlanDto {
 
   @IsOptional()
   @IsString()
-  descripcion?: string;
+  descripcion?: string | null;
 
   @IsInt()
   @Min(0)

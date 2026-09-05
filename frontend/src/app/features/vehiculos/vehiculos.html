@@ -7,29 +7,43 @@
       <circle cx="16.5" cy="19" r="1.5" />
     </svg>
     @if (puedeGestionar()) {
-      <button actions (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+      <button
+        [disabled]="operacion.pendiente()"
+        actions
+        (click)="mostrarForm() ? cancelar() : abrirNuevo()"
+      >
         {{ mostrarForm() ? 'Cancelar' : '+ Nuevo vehículo' }}
       </button>
     }
   </app-page-header>
+  @if (operacion.error()) {
+    <p class="config-error" role="alert">{{ operacion.error() }}</p>
+  }
+  @if (operacion.pendiente()) {
+    <p role="status">Guardando cambios…</p>
+  }
 
   @if (mostrarForm()) {
     <form class="form-card" (ngSubmit)="guardar()">
       <label>
         Placa
-        <input name="placa" [(ngModel)]="form.placa" required />
+        <input [disabled]="operacion.pendiente()" name="placa" [(ngModel)]="form.placa" required />
       </label>
       <label>
         Marca
-        <input name="marca" [(ngModel)]="form.marca" />
+        <input [disabled]="operacion.pendiente()" name="marca" [(ngModel)]="form.marca" />
       </label>
       <label>
         Modelo
-        <input name="modelo" [(ngModel)]="form.modelo" />
+        <input [disabled]="operacion.pendiente()" name="modelo" [(ngModel)]="form.modelo" />
       </label>
       <label>
         Transmisión
-        <select name="transmision" [(ngModel)]="form.transmision">
+        <select
+          [disabled]="operacion.pendiente()"
+          name="transmision"
+          [(ngModel)]="form.transmision"
+        >
           <option value="">Sin especificar</option>
           <option value="manual">Manual</option>
           <option value="automatico">Automático</option>
@@ -37,14 +51,24 @@
       </label>
       <label>
         Instructor asignado
-        <select name="instructorId" [(ngModel)]="form.instructorId">
+        <select
+          [disabled]="operacion.pendiente()"
+          name="instructorId"
+          [(ngModel)]="form.instructorId"
+        >
           <option value="">Sin asignar</option>
           @for (i of instructores(); track i.id) {
-            <option [value]="i.id">{{ i.nombre }}</option>
+            @if (i.activo || form.instructorId === i.id) {
+              <option [value]="i.id" [disabled]="!i.activo">
+                {{ i.nombre }}{{ !i.activo ? ' (inactivo)' : '' }}
+              </option>
+            }
           }
         </select>
       </label>
-      <button type="submit">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+      <button [disabled]="operacion.pendiente()" type="submit">
+        {{ editandoId() ? 'Guardar cambios' : 'Guardar' }}
+      </button>
     </form>
   }
 
@@ -69,12 +93,21 @@
           <td>{{ transmisionLabel(v.transmision) }}</td>
           <td>{{ v.instructor?.nombre || '—' }}</td>
           <td>
-            <span class="badge" [class.badge-inactivo]="!v.activo">{{ v.activo ? 'Activo' : 'Inactivo' }}</span>
+            <span class="badge" [class.badge-inactivo]="!v.activo">{{
+              v.activo ? 'Activo' : 'Inactivo'
+            }}</span>
           </td>
           @if (puedeGestionar()) {
             <td class="acciones">
-              <button type="button" (click)="abrirEdicion(v)">Editar</button>
-              <button type="button" class="secundario" (click)="alternarActivo(v)">
+              <button [disabled]="operacion.pendiente()" type="button" (click)="abrirEdicion(v)">
+                Editar
+              </button>
+              <button
+                [disabled]="operacion.pendiente()"
+                type="button"
+                class="secundario"
+                (click)="alternarActivo(v)"
+              >
                 {{ v.activo ? 'Desactivar' : 'Reactivar' }}
               </button>
             </td>

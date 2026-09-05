@@ -1,5 +1,8 @@
 <div class="dashboard-page">
-  <app-page-header titulo="Dashboard" subtitulo="Resumen de la academia">
+  <app-page-header
+    titulo="Resumen general"
+    subtitulo="Indicadores de la academia y seguimiento de la operación."
+  >
     <svg icon viewBox="0 0 24 24">
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
       <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -42,7 +45,13 @@
 
       <div class="panel">
         <h2>Horas dictadas este mes</h2>
-        <div class="meter" role="meter" [attr.aria-valuenow]="porcentajeHoras()" aria-valuemin="0" aria-valuemax="100">
+        <div
+          class="meter"
+          role="meter"
+          [attr.aria-valuenow]="porcentajeHoras()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
           <div class="meter-track">
             <div class="meter-fill" [style.width.%]="porcentajeHoras()"></div>
           </div>
@@ -58,14 +67,28 @@
   <section class="analisis">
     <header class="analisis-header">
       <h2>Análisis por instructor y vehículo</h2>
-      <p>Filtra por rango de fechas, instructor o vehículo — los tres gráficos se actualizan juntos.</p>
+      <p>
+        Filtra por rango de fechas, instructor o vehículo — los tres gráficos se actualizan juntos.
+      </p>
     </header>
 
     <div class="filtros">
       <div class="filtro-rango">
-        <button type="button" [class.activo]="rango() === 'semana'" (click)="cambiarRango('semana')">Esta semana</button>
-        <button type="button" [class.activo]="rango() === 'mes'" (click)="cambiarRango('mes')">Este mes</button>
-        <button type="button" [class.activo]="rango() === 'personalizado'" (click)="cambiarRango('personalizado')">
+        <button
+          type="button"
+          [class.activo]="rango() === 'semana'"
+          (click)="cambiarRango('semana')"
+        >
+          Esta semana
+        </button>
+        <button type="button" [class.activo]="rango() === 'mes'" (click)="cambiarRango('mes')">
+          Este mes
+        </button>
+        <button
+          type="button"
+          [class.activo]="rango() === 'personalizado'"
+          (click)="cambiarRango('personalizado')"
+        >
           Personalizado
         </button>
       </div>
@@ -106,7 +129,11 @@
       <div class="panel">
         <div class="panel-header">
           <h2>Horas por instructor</h2>
-          <button type="button" class="link" (click)="mostrarTablaInstructores.set(!mostrarTablaInstructores())">
+          <button
+            type="button"
+            class="link"
+            (click)="mostrarTablaInstructores.set(!mostrarTablaInstructores())"
+          >
             {{ mostrarTablaInstructores() ? 'Ver gráfico' : 'Ver tabla' }}
           </button>
         </div>
@@ -134,14 +161,23 @@
             </tbody>
           </table>
         } @else {
-          <app-bar-chart [datos]="datosHorasInstructores()" color="#2a78d6" unidad="h" titulo="Horas dictadas por instructor" />
+          <app-bar-chart
+            [datos]="datosHorasInstructores()"
+            color="#355d87"
+            unidad="h"
+            titulo="Horas dictadas por instructor"
+          />
         }
       </div>
 
       <div class="panel">
         <div class="panel-header">
           <h2>Uso por vehículo</h2>
-          <button type="button" class="link" (click)="mostrarTablaVehiculos.set(!mostrarTablaVehiculos())">
+          <button
+            type="button"
+            class="link"
+            (click)="mostrarTablaVehiculos.set(!mostrarTablaVehiculos())"
+          >
             {{ mostrarTablaVehiculos() ? 'Ver gráfico' : 'Ver tabla' }}
           </button>
         </div>
@@ -169,14 +205,23 @@
             </tbody>
           </table>
         } @else {
-          <app-bar-chart [datos]="datosUsoVehiculos()" color="#eb6834" unidad="h" titulo="Horas de uso por vehículo" />
+          <app-bar-chart
+            [datos]="datosUsoVehiculos()"
+            color="#a77a2d"
+            unidad="h"
+            titulo="Horas de uso por vehículo"
+          />
         }
       </div>
 
       <div class="panel">
         <div class="panel-header">
           <h2>Ocupación por día</h2>
-          <button type="button" class="link" (click)="mostrarTablaOcupacion.set(!mostrarTablaOcupacion())">
+          <button
+            type="button"
+            class="link"
+            (click)="mostrarTablaOcupacion.set(!mostrarTablaOcupacion())"
+          >
             {{ mostrarTablaOcupacion() ? 'Ver gráfico' : 'Ver tabla' }}
           </button>
         </div>
@@ -208,7 +253,7 @@
         } @else {
           <app-bar-chart
             [datos]="datosOcupacion()"
-            color="#1baf7a"
+            color="#3a7a68"
             [formatoValor]="formatoClases"
             titulo="Clases programadas por día"
           />

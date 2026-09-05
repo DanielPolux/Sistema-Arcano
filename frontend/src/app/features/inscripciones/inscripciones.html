@@ -9,6 +9,24 @@
       {{ mostrarForm() ? 'Cancelar' : '+ Nueva inscripción' }}
     </button>
   </app-page-header>
+  @if (
+    cargaInscripciones.error() ||
+    cargaAlumnos.error() ||
+    cargaPlanes.error() ||
+    cargaCategorias.error() ||
+    cargaFormasPago.error()
+  ) {
+    <p class="config-error" role="alert">
+      {{
+        cargaInscripciones.error() ||
+          cargaAlumnos.error() ||
+          cargaPlanes.error() ||
+          cargaCategorias.error() ||
+          cargaFormasPago.error()
+      }}
+      <button type="button" (click)="ngOnInit()">Reintentar</button>
+    </p>
+  }
 
   @if (mostrarForm()) {
     <form class="ficha" (ngSubmit)="crear()">
@@ -30,7 +48,12 @@
           <div class="opciones">
             @for (c of categorias(); track c.id) {
               <label class="radio">
-                <input type="radio" name="categoria" [value]="c.id" [(ngModel)]="nuevo.categoriaId" />
+                <input
+                  type="radio"
+                  name="categoria"
+                  [value]="c.id"
+                  [(ngModel)]="nuevo.categoriaId"
+                />
                 {{ c.nombre }}
               </label>
             } @empty {
@@ -41,7 +64,12 @@
 
         <label class="col-2">
           Plan contratado
-          <select name="planId" [(ngModel)]="nuevo.planId" (ngModelChange)="onPlanChange()" required>
+          <select
+            name="planId"
+            [(ngModel)]="nuevo.planId"
+            (ngModelChange)="onPlanChange()"
+            required
+          >
             <option value="" disabled>Selecciona un plan</option>
             @for (p of planes(); track p.id) {
               <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
@@ -89,6 +117,9 @@
     </form>
   }
 
+  @if (operacionEstado.error()) {
+    <p role="alert">{{ operacionEstado.error() }}</p>
+  }
   <div class="tabla-wrap">
     <table>
       <thead>
@@ -107,7 +138,9 @@
       <tbody>
         @for (i of inscripciones(); track i.id) {
           <tr>
-            <td>{{ i.alumno.nombre }}</td>
+            <td>
+              {{ i.alumno.nombre }} <span class="badge">{{ i.estado }}</span>
+            </td>
             <td>{{ i.plan.nombre }}</td>
             <td>{{ i.categoria.nombre }}</td>
             <td>{{ formatoMonto(i.monto) }}</td>
@@ -122,6 +155,23 @@
                  sin que la zona horaria del navegador la recorra un día hacia atrás/adelante. -->
             <td>{{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}</td>
             <td class="acciones">
+              <button type="button" (click)="abrirForm(i.alumno.id)">Contratar otro plan</button>
+              @if (i.estado === 'ACTIVA') {
+                <button
+                  type="button"
+                  [disabled]="operacionEstado.pendiente()"
+                  (click)="cambiarEstado(i, 'FINALIZADA')"
+                >
+                  Finalizar
+                </button>
+                <button
+                  type="button"
+                  [disabled]="operacionEstado.pendiente()"
+                  (click)="cambiarEstado(i, 'CANCELADA')"
+                >
+                  Cancelar inscripción
+                </button>
+              }
               @if (i.saldoPendiente > 0) {
                 <button type="button" (click)="abrirPago(i)">Registrar pago</button>
               }
@@ -129,7 +179,15 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="9">Sin inscripciones registradas todavía.</td>
+            <td colspan="9">
+              {{
+                cargaInscripciones.cargando()
+                  ? 'Cargando…'
+                  : cargaInscripciones.error()
+                    ? 'No se pudo cargar la lista.'
+                    : 'Sin inscripciones registradas todavía.'
+              }}
+            </td>
           </tr>
         }
       </tbody>

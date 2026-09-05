@@ -86,10 +86,9 @@ export class Horarios implements OnInit {
       // la vista de día da más ancho por clase y evita que se compriman ilegibles.
       right: 'timeGridWeek,timeGridDay',
     },
-    // Grilla de horario laboral: lunes a sábado, 7:00am - 6:00pm
-    hiddenDays: [0], // oculta domingo (0)
-    slotMinTime: '07:00:00',
-    slotMaxTime: '18:00:00',
+    // Grilla de horario laboral: los 7 días de la semana, 6:00am - 8:00pm
+    slotMinTime: '06:00:00',
+    slotMaxTime: '20:00:00',
     slotDuration: '00:30:00',
     allDaySlot: false,
     firstDay: 1, // la semana empieza en lunes
@@ -98,13 +97,13 @@ export class Horarios implements OnInit {
     selectable: true,
     selectMirror: true,
     unselectAuto: true,
-    // Solo hay 5 bloques fijos de 2h para agendar (7, 9, 11, 2pm, 4pm — ver HORAS_INICIO_VALIDAS
-    // en horarios.service.ts y clase-form-modal.ts); el de 1-2pm es el refrigerio. Esto solo
-    // sombrea esa franja y evita arrastrar una selección sobre ella — la hora exacta del bloque
-    // se termina de elegir en el propio formulario (select), no arrastrando en el calendario.
+    // Cualquier hora en punto entre 6am y 8pm sirve de inicio (ver HORAS_INICIO_VALIDAS en
+    // horarios.service.ts y clase-form-modal.ts), salvo el refrigerio de 1-2pm. Esto solo sombrea
+    // esa franja y evita arrastrar una selección sobre ella — la hora exacta se termina de elegir
+    // en el propio formulario (select), no arrastrando en el calendario.
     businessHours: [
-      { daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '07:00', endTime: '13:00' },
-      { daysOfWeek: [1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '18:00' },
+      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '06:00', endTime: '13:00' },
+      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '20:00' },
     ],
     selectConstraint: 'businessHours',
     events: [],

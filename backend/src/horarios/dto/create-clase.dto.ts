@@ -5,6 +5,10 @@ export class CreateClaseDto {
   @IsString()
   alumnoId: string;
 
+  @IsOptional()
+  @IsString()
+  inscripcionId?: string;
+
   @IsString()
   instructorId: string;
 

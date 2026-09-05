@@ -109,27 +109,32 @@ Prisma schema.
 
 ### Horarios (scheduling) — the core domain logic
 `HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file.
-**Classes only fit into five fixed 2-hour blocks** — `HORAS_INICIO_VALIDAS = [7, 9, 11, 14, 16]`
-(1–2pm is the lunch break) — enforced by `validarHorarioLaboral`, which also checks Mon–Sat and
-`horaInicio < horaFin`. `rechazarSiEsPasado` separately blocks scheduling into the past. Both are
-skipped in `update()` when the resubmitted horario doesn't actually change (`seMueveElHorario`) —
-the edit form always resends `horaInicio`/`horaFin` even when only touching unrelated fields like
-`notas`, and a class with a "legacy" time (from before the fixed blocks existed, or genuinely in
-the past) must stay editable as long as it isn't being rescheduled. `ClaseFormModal` mirrors this:
-a date `<input>` + a `<select>` of the five blocks (plus the class's own legacy time as an extra
-option if it doesn't match one, labeled "(horario anterior)") instead of a free time picker, with
-the same "did the horario move" check before calling the API. That `<select>` is itself filtered
-live by `HorariosService.bloquesLibres` (`GET /horarios/bloques-libres`) — given whichever of
-alumno/instructor/vehículo are picked so far plus the date, it returns which of the five blocks
-have no overlapping non-cancelled `Clase` for any of them, and `ClaseFormModal` refetches it on
-every `(ngModelChange)` of those four fields (excluding the class's own id when editing, so it
-doesn't collide with itself). Unlike `huecosDisponibles` below, it does **not** gate on contracted
-plan hours — same "admin can book outside the plan on purpose" intent as `create`/`update`. If the
-request fails, the modal falls back to showing all five blocks rather than blocking the form; the
-backend still validates overlaps at submit time regardless. Overlap checks for
-instructor/alumno/vehículo, `huecosDisponibles` (free-slot search, now just filters the five fixed
-blocks instead of a 30-min grid) and `agendarRapido` (auto-assigns the least-loaded free instructor
-for a given slot, without the caller picking one) round out the service. Both `huecosDisponibles`/
+**Classes always last exactly 2 hours and start on the hour, any hour from 6am to 8pm that doesn't
+cross the 1–2pm lunch break** — there is no fixed handful of blocks; `HORAS_INICIO_VALIDAS` is
+*generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/`HORA_CIERRE`/`ALMUERZO_INICIO`/
+`ALMUERZO_FIN` (currently `[6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18]`), all 7 days of the week
+(Sunday included) — enforced by `validarHorarioLaboral`, which also checks `horaInicio < horaFin`.
+`rechazarSiEsPasado` separately blocks scheduling into the past. Both are skipped in `update()`
+when the resubmitted horario doesn't actually change (`seMueveElHorario`) — the edit form always
+resends `horaInicio`/`horaFin` even when only touching unrelated fields like `notas`, and a class
+with a "legacy" time (from before the current opening-hours/lunch rules, or genuinely in the past)
+must stay editable as long as it isn't being rescheduled. `ClaseFormModal` mirrors this: a date
+`<input>` + a `<select>` of the valid hours (plus the class's own legacy time as an extra option if
+it doesn't match one, labeled "(horario anterior)") instead of a free time picker, with the same
+"did the horario move" check before calling the API. That `<select>` is itself filtered live by
+`HorariosService.bloquesLibres` (`GET /horarios/bloques-libres`) — given whichever of
+alumno/instructor/vehículo are picked so far plus the date, it returns which of the valid hours
+have no overlapping non-cancelled `Clase` for any of them (since hours are now only 1 apart instead
+of 2, a single existing class can knock out up to 3 candidate hours, not just the one that matches
+it exactly), and `ClaseFormModal` refetches it on every `(ngModelChange)` of those four fields
+(excluding the class's own id when editing, so it doesn't collide with itself). Unlike
+`huecosDisponibles` below, it does **not** gate on contracted plan hours — same "admin can book
+outside the plan on purpose" intent as `create`/`update`. If the request fails, the modal falls
+back to showing all valid hours rather than blocking the form; the backend still validates overlaps
+at submit time regardless. Overlap checks for instructor/alumno/vehículo, `huecosDisponibles`
+(free-slot search, filters `HORAS_INICIO_VALIDAS` the same way `bloquesLibres` does) and
+`agendarRapido` (auto-assigns the least-loaded free instructor for a given slot, without the caller
+picking one) round out the service. Both `huecosDisponibles`/
 `agendarRapido` refuse to act if the alumno has no active plan or no remaining contracted hours
 (`calcularHorasDisponibles`), unlike the general `create`/`update` endpoints (used by the admin
 calendar UI and `ClaseFormModal`), which do **not** enforce the hours-available check — that's

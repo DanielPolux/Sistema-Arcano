@@ -12,8 +12,8 @@ export interface Vehiculo {
 
 export interface CreateVehiculo {
   placa: string;
-  marca?: string;
-  modelo?: string;
-  transmision?: string;
+  marca?: string | null;
+  modelo?: string | null;
+  transmision?: string | null;
   instructorId?: string | null;
 }

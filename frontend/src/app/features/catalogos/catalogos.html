@@ -8,12 +8,22 @@
       <path d="M20 5c-2-1.3-5-1.3-7 0v14c2-1.3 5-1.3 7 0V5z" />
     </svg>
   </app-page-header>
+  @if (operacion.error()) {
+    <p class="config-error" role="alert">{{ operacion.error() }}</p>
+  }
+  @if (operacion.pendiente()) {
+    <p role="status">Guardando cambios…</p>
+  }
 
   <div class="catalogos-grid">
     <section class="card">
       <div class="card-header">
         <h2>Categorías de licencia</h2>
-        <button type="button" (click)="mostrarFormCategoria() ? cancelarCategoria() : abrirNuevaCategoria()">
+        <button
+          [disabled]="operacion.pendiente()"
+          type="button"
+          (click)="mostrarFormCategoria() ? cancelarCategoria() : abrirNuevaCategoria()"
+        >
           {{ mostrarFormCategoria() ? 'Cancelar' : '+ Nueva' }}
         </button>
       </div>
@@ -22,13 +32,26 @@
         <form class="form-item" (ngSubmit)="guardarCategoria()">
           <label>
             Nombre
-            <input name="nombreCategoria" [(ngModel)]="formCategoria.nombre" required placeholder="A-I" />
+            <input
+              [disabled]="operacion.pendiente()"
+              name="nombreCategoria"
+              [(ngModel)]="formCategoria.nombre"
+              required
+              placeholder="A-I"
+            />
           </label>
           <label class="orden">
             Orden
-            <input name="ordenCategoria" type="number" [(ngModel)]="formCategoria.orden" />
+            <input
+              [disabled]="operacion.pendiente()"
+              name="ordenCategoria"
+              type="number"
+              [(ngModel)]="formCategoria.orden"
+            />
           </label>
-          <button type="submit">{{ editandoCategoriaId() ? 'Guardar' : 'Agregar' }}</button>
+          <button [disabled]="operacion.pendiente()" type="submit">
+            {{ editandoCategoriaId() ? 'Guardar' : 'Agregar' }}
+          </button>
         </form>
       }
 
@@ -45,11 +68,24 @@
             <tr [class.inactivo]="!c.activo">
               <td>{{ c.nombre }}</td>
               <td>
-                <span class="badge" [class.badge-inactivo]="!c.activo">{{ c.activo ? 'Activo' : 'Inactivo' }}</span>
+                <span class="badge" [class.badge-inactivo]="!c.activo">{{
+                  c.activo ? 'Activo' : 'Inactivo'
+                }}</span>
               </td>
               <td class="acciones">
-                <button type="button" (click)="abrirEditarCategoria(c)">Editar</button>
-                <button type="button" class="secundario" (click)="alternarActivoCategoria(c)">
+                <button
+                  [disabled]="operacion.pendiente()"
+                  type="button"
+                  (click)="abrirEditarCategoria(c)"
+                >
+                  Editar
+                </button>
+                <button
+                  [disabled]="operacion.pendiente()"
+                  type="button"
+                  class="secundario"
+                  (click)="alternarActivoCategoria(c)"
+                >
                   {{ c.activo ? 'Desactivar' : 'Reactivar' }}
                 </button>
               </td>
@@ -66,7 +102,11 @@
     <section class="card">
       <div class="card-header">
         <h2>Formas de pago</h2>
-        <button type="button" (click)="mostrarFormFormaPago() ? cancelarFormaPago() : abrirNuevaFormaPago()">
+        <button
+          [disabled]="operacion.pendiente()"
+          type="button"
+          (click)="mostrarFormFormaPago() ? cancelarFormaPago() : abrirNuevaFormaPago()"
+        >
           {{ mostrarFormFormaPago() ? 'Cancelar' : '+ Nueva' }}
         </button>
       </div>
@@ -75,13 +115,26 @@
         <form class="form-item" (ngSubmit)="guardarFormaPago()">
           <label>
             Nombre
-            <input name="nombreFormaPago" [(ngModel)]="formFormaPago.nombre" required placeholder="Depósito bancario" />
+            <input
+              [disabled]="operacion.pendiente()"
+              name="nombreFormaPago"
+              [(ngModel)]="formFormaPago.nombre"
+              required
+              placeholder="Depósito bancario"
+            />
           </label>
           <label class="orden">
             Orden
-            <input name="ordenFormaPago" type="number" [(ngModel)]="formFormaPago.orden" />
+            <input
+              [disabled]="operacion.pendiente()"
+              name="ordenFormaPago"
+              type="number"
+              [(ngModel)]="formFormaPago.orden"
+            />
           </label>
-          <button type="submit">{{ editandoFormaPagoId() ? 'Guardar' : 'Agregar' }}</button>
+          <button [disabled]="operacion.pendiente()" type="submit">
+            {{ editandoFormaPagoId() ? 'Guardar' : 'Agregar' }}
+          </button>
         </form>
       }
 
@@ -98,11 +151,24 @@
             <tr [class.inactivo]="!f.activo">
               <td>{{ f.nombre }}</td>
               <td>
-                <span class="badge" [class.badge-inactivo]="!f.activo">{{ f.activo ? 'Activo' : 'Inactivo' }}</span>
+                <span class="badge" [class.badge-inactivo]="!f.activo">{{
+                  f.activo ? 'Activo' : 'Inactivo'
+                }}</span>
               </td>
               <td class="acciones">
-                <button type="button" (click)="abrirEditarFormaPago(f)">Editar</button>
-                <button type="button" class="secundario" (click)="alternarActivoFormaPago(f)">
+                <button
+                  [disabled]="operacion.pendiente()"
+                  type="button"
+                  (click)="abrirEditarFormaPago(f)"
+                >
+                  Editar
+                </button>
+                <button
+                  [disabled]="operacion.pendiente()"
+                  type="button"
+                  class="secundario"
+                  (click)="alternarActivoFormaPago(f)"
+                >
                   {{ f.activo ? 'Desactivar' : 'Reactivar' }}
                 </button>
               </td>
@@ -121,8 +187,9 @@
     <header class="referencia-header">
       <h2>Referencia del sistema</h2>
       <p>
-        Estos estados son fijos: el calendario, las evaluaciones y los reportes dependen de ellos directamente, así que no se
-        pueden crear, editar ni borrar desde acá. Se muestran solo para consulta.
+        Estos estados son fijos: el calendario, las evaluaciones y los reportes dependen de ellos
+        directamente, así que no se pueden crear, editar ni borrar desde acá. Se muestran solo para
+        consulta.
       </p>
     </header>
 

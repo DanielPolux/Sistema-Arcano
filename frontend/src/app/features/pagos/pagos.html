@@ -5,12 +5,22 @@
   >
     <svg icon viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
-      <path d="M9 15.5c0 1.1 1.1 2 2.5 2s2.5-.7 2.5-1.8c0-2.5-5-1.2-5-3.7 0-1.1 1.1-1.8 2.5-1.8s2.5.9 2.5 2" />
+      <path
+        d="M9 15.5c0 1.1 1.1 2 2.5 2s2.5-.7 2.5-1.8c0-2.5-5-1.2-5-3.7 0-1.1 1.1-1.8 2.5-1.8s2.5.9 2.5 2"
+      />
       <line x1="12" y1="7" x2="12" y2="8.3" />
       <line x1="12" y1="16.7" x2="12" y2="18" />
     </svg>
     <button actions (click)="abrirSelectorInscripcion()">+ Registrar pago</button>
   </app-page-header>
+  @if (cargaPagos.error() || cargaAlumnos.error() || cargaFormasPago.error() || operacion.error()) {
+    <p class="config-error" role="alert">
+      {{
+        cargaPagos.error() || cargaAlumnos.error() || cargaFormasPago.error() || operacion.error()
+      }}
+      <button type="button" (click)="ngOnInit()">Reintentar</button>
+    </p>
+  }
 
   <div class="filtros">
     <label>
@@ -60,9 +70,9 @@
       <tbody>
         @for (p of pagos(); track p.id) {
           <tr [class.anulado]="p.anulado">
-            <td>{{ p.fecha | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ p.fecha | date: 'dd/MM/yyyy' : 'UTC' }}</td>
             <td>{{ p.inscripcion.alumno.nombre }}</td>
-            <td>{{ p.inscripcion.plan.nombre }}</td>
+            <td>{{ p.inscripcion.nombrePlan || p.inscripcion.plan.nombre }}</td>
             <td>{{ formatoMonto(p.monto) }}</td>
             <td>{{ p.formaPago.nombre }}</td>
             <td>{{ p.notas || '—' }}</td>
@@ -70,13 +80,28 @@
               @if (p.anulado) {
                 <span class="badge badge-anulado">Anulado</span>
               } @else {
-                <button type="button" class="secundario" (click)="anular(p)">Anular</button>
+                <button
+                  type="button"
+                  class="secundario"
+                  (click)="anular(p)"
+                  [disabled]="operacion.pendiente()"
+                >
+                  Anular
+                </button>
               }
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7">Sin pagos registrados todavía.</td>
+            <td colspan="7">
+              {{
+                cargaPagos.cargando()
+                  ? 'Cargando…'
+                  : cargaPagos.error()
+                    ? 'No se pudo cargar la lista.'
+                    : 'Sin pagos registrados todavía.'
+              }}
+            </td>
           </tr>
         }
       </tbody>
@@ -87,17 +112,38 @@
     <div class="overlay" (click)="cerrarSelectorInscripcion()">
       <div class="selector-modal" (click)="$event.stopPropagation()">
         <h2>¿A quién le vas a cobrar?</h2>
-        <p class="ayuda">Solo se muestran inscripciones activas con saldo pendiente.</p>
+        <p class="ayuda">Se muestran inscripciones con saldo pendiente, incluidas las inactivas.</p>
+        @if (cargaInscripcionesConSaldo.error()) {
+          <p class="config-error" role="alert">
+            {{ cargaInscripcionesConSaldo.error() }}
+            <button type="button" (click)="abrirSelectorInscripcion()">Reintentar</button>
+          </p>
+        }
+        @if (cargaInscripcionesConSaldo.cargando()) {
+          <p role="status">Cargando inscripciones…</p>
+        }
         <ul class="lista-inscripciones">
           @for (i of inscripcionesConSaldo(); track i.id) {
             <li>
               <button type="button" (click)="elegirInscripcion(i)">
-                <span class="nombre">{{ i.alumno.nombre }}</span>
-                <span class="detalle">{{ i.plan.nombre }} · falta {{ formatoMonto(i.saldoPendiente) }}</span>
+                <span class="nombre"
+                  >{{ i.alumno.nombre }}{{ !i.activo ? ' · Inscripción inactiva' : '' }}</span
+                >
+                <span class="detalle"
+                  >{{ i.plan.nombre }} · falta {{ formatoMonto(i.saldoPendiente) }}</span
+                >
               </button>
             </li>
           } @empty {
-            <li class="vacio">No hay inscripciones con saldo pendiente.</li>
+            <li class="vacio">
+              {{
+                cargaInscripcionesConSaldo.cargando()
+                  ? 'Cargando inscripciones...'
+                  : cargaInscripcionesConSaldo.error()
+                    ? 'No se pudieron cargar las inscripciones.'
+                    : 'No hay inscripciones con saldo pendiente.'
+              }}
+            </li>
           }
         </ul>
         <button type="button" class="cerrar" (click)="cerrarSelectorInscripcion()">Cerrar</button>

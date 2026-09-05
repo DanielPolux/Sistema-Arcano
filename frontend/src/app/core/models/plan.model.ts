@@ -13,7 +13,7 @@ export interface Plan {
 
 export interface CreatePlan {
   nombre: string;
-  descripcion?: string;
+  descripcion?: string | null;
   horasViaPublica: number;
   horasCircuito: number;
   precio: number;

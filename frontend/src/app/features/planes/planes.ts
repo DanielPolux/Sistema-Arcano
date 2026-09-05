@@ -1,3 +1,4 @@
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PlanesService } from '../../core/services/planes.service';
@@ -14,7 +15,14 @@ interface PlanForm {
 }
 
 function planVacio(): PlanForm {
-  return { nombre: '', descripcion: '', horasViaPublica: 0, horasCircuito: 0, precio: 0, serviciosTexto: '' };
+  return {
+    nombre: '',
+    descripcion: '',
+    horasViaPublica: 0,
+    horasCircuito: 0,
+    precio: 0,
+    serviciosTexto: '',
+  };
 }
 
 function planAFormulario(p: Plan): PlanForm {
@@ -35,6 +43,7 @@ function planAFormulario(p: Plan): PlanForm {
   styleUrl: './planes.scss',
 })
 export class Planes implements OnInit {
+  readonly operacion = new OperacionConfiguracion();
   planes = signal<Plan[]>([]);
   mostrarForm = signal(false);
   editandoId = signal<string | null>(null); // null = creando uno nuevo
@@ -48,11 +57,18 @@ export class Planes implements OnInit {
   }
 
   cargar() {
-    this.service.listar().subscribe((data) => this.planes.set(data));
+    this.service
+      .listar()
+      .subscribe({
+        next: (data) => this.planes.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   formatoPrecio(precio: string): string {
-    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(precio));
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(
+      Number(precio),
+    );
   }
 
   abrirNuevo() {
@@ -81,7 +97,7 @@ export class Planes implements OnInit {
 
     const dto = {
       nombre: this.form.nombre,
-      descripcion: this.form.descripcion || undefined,
+      descripcion: this.form.descripcion || null,
       horasViaPublica: this.form.horasViaPublica,
       horasCircuito: this.form.horasCircuito,
       precio: this.form.precio,
@@ -91,17 +107,21 @@ export class Planes implements OnInit {
     const id = this.editandoId();
     const peticion = id ? this.service.actualizar(id, dto) : this.service.crear(dto);
 
-    peticion.subscribe(() => {
+    this.operacion.ejecutar(peticion, () => {
       this.mostrarForm.set(false);
       this.cargar();
     });
   }
 
   alternarActivo(p: Plan) {
-    const accion = p.activo ? confirm(`¿Dejar de ofrecer "${p.nombre}"? Las inscripciones que ya lo usan no se ven afectadas.`) : true;
+    const accion = p.activo
+      ? confirm(
+          `¿Dejar de ofrecer "${p.nombre}"? Las inscripciones que ya lo usan no se ven afectadas.`,
+        )
+      : true;
     if (!accion) return;
 
     const peticion = p.activo ? this.service.desactivar(p.id) : this.service.reactivar(p.id);
-    peticion.subscribe(() => this.cargar());
+    this.operacion.ejecutar(peticion, () => this.cargar());
   }
 }

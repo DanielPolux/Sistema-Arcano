@@ -1,3 +1,4 @@
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CatalogosService } from '../../core/services/catalogos.service';
@@ -58,6 +59,7 @@ const REFERENCIA_SISTEMA: GrupoReferencia[] = [
   styleUrl: './catalogos.scss',
 })
 export class Catalogos implements OnInit {
+  readonly operacion = new OperacionConfiguracion();
   readonly referencia = REFERENCIA_SISTEMA;
 
   categorias = signal<CategoriaLicencia[]>([]);
@@ -79,11 +81,21 @@ export class Catalogos implements OnInit {
   }
 
   private cargarCategorias() {
-    this.catalogosService.listarCategorias().subscribe((data) => this.categorias.set(data));
+    this.catalogosService
+      .listarCategorias()
+      .subscribe({
+        next: (data) => this.categorias.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   private cargarFormasPago() {
-    this.catalogosService.listarFormasPago().subscribe((data) => this.formasPago.set(data));
+    this.catalogosService
+      .listarFormasPago()
+      .subscribe({
+        next: (data) => this.formasPago.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   // --- Categorías de licencia ---
@@ -112,7 +124,7 @@ export class Catalogos implements OnInit {
       ? this.catalogosService.actualizarCategoria(id, this.formCategoria)
       : this.catalogosService.crearCategoria(this.formCategoria);
 
-    peticion.subscribe(() => {
+    this.operacion.ejecutar(peticion, () => {
       this.mostrarFormCategoria.set(false);
       this.cargarCategorias();
     });
@@ -120,12 +132,16 @@ export class Catalogos implements OnInit {
 
   alternarActivoCategoria(c: CategoriaLicencia) {
     const confirmado = c.activo
-      ? confirm(`¿Desactivar "${c.nombre}"? Ya no aparecerá disponible al registrar una inscripción nueva.`)
+      ? confirm(
+          `¿Desactivar "${c.nombre}"? Ya no aparecerá disponible al registrar una inscripción nueva.`,
+        )
       : true;
     if (!confirmado) return;
 
-    const peticion = c.activo ? this.catalogosService.desactivarCategoria(c.id) : this.catalogosService.reactivarCategoria(c.id);
-    peticion.subscribe(() => this.cargarCategorias());
+    const peticion = c.activo
+      ? this.catalogosService.desactivarCategoria(c.id)
+      : this.catalogosService.reactivarCategoria(c.id);
+    this.operacion.ejecutar(peticion, () => this.cargarCategorias());
   }
 
   // --- Formas de pago ---
@@ -154,7 +170,7 @@ export class Catalogos implements OnInit {
       ? this.catalogosService.actualizarFormaPago(id, this.formFormaPago)
       : this.catalogosService.crearFormaPago(this.formFormaPago);
 
-    peticion.subscribe(() => {
+    this.operacion.ejecutar(peticion, () => {
       this.mostrarFormFormaPago.set(false);
       this.cargarFormasPago();
     });
@@ -162,11 +178,15 @@ export class Catalogos implements OnInit {
 
   alternarActivoFormaPago(f: FormaPago) {
     const confirmado = f.activo
-      ? confirm(`¿Desactivar "${f.nombre}"? Ya no aparecerá disponible al registrar una inscripción nueva.`)
+      ? confirm(
+          `¿Desactivar "${f.nombre}"? Ya no aparecerá disponible al registrar una inscripción nueva.`,
+        )
       : true;
     if (!confirmado) return;
 
-    const peticion = f.activo ? this.catalogosService.desactivarFormaPago(f.id) : this.catalogosService.reactivarFormaPago(f.id);
-    peticion.subscribe(() => this.cargarFormasPago());
+    const peticion = f.activo
+      ? this.catalogosService.desactivarFormaPago(f.id)
+      : this.catalogosService.reactivarFormaPago(f.id);
+    this.operacion.ejecutar(peticion, () => this.cargarFormasPago());
   }
 }

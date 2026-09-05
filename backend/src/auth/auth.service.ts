@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtPayload } from '../common/jwt-payload.interface';
+import { Rol } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -12,8 +13,17 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const usuario = await this.prisma.usuario.findUnique({ where: { email } });
-    if (!usuario || !usuario.activo) {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { email },
+      include: { instructor: true },
+    });
+    if (
+      !usuario ||
+      !usuario.activo ||
+      (usuario.rol === Rol.INSTRUCTOR &&
+        (!usuario.instructor?.activo ||
+          usuario.instructor.academiaId !== usuario.academiaId))
+    ) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 

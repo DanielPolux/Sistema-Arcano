@@ -1,4 +1,13 @@
-import { Body, Controller, ForbiddenException, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { FiltrosEvaluacionesDto } from './dto/filtros-evaluaciones.dto';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -20,28 +29,37 @@ export class EvaluacionesController {
   // El instructor evalúa al marcar la clase como completada; admin/dueño pueden corregir cualquiera.
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Post()
-  async upsert(@Body() dto: CreateEvaluacionDto, @CurrentUser() user: JwtPayload) {
+  async upsert(
+    @Body() dto: CreateEvaluacionDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
     const academiaId = user.rol === Rol.SUPER_ADMIN ? null : user.academiaId;
 
     let instructorIdRestriccion: string | undefined;
     if (user.rol === Rol.INSTRUCTOR) {
-      const instructor = await this.prisma.instructor.findUnique({ where: { usuarioId: user.sub } });
-      if (!instructor) throw new ForbiddenException('No hay un instructor vinculado a este usuario');
+      const instructor = await this.prisma.instructor.findUnique({
+        where: { usuarioId: user.sub },
+      });
+      if (!instructor)
+        throw new ForbiddenException(
+          'No hay un instructor vinculado a este usuario',
+        );
       instructorIdRestriccion = instructor.id;
     }
 
-    return this.service.upsert(academiaId, dto, instructorIdRestriccion);
+    return this.service.upsert(academiaId, dto, instructorIdRestriccion, user);
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Get()
   findAll(
     @CurrentUser() user: JwtPayload,
-    @Query('alumnoId') alumnoId?: string,
-    @Query('instructorId') instructorId?: string,
-    @Query('academiaId') academiaIdQuery?: string,
+    @Query() filtros: FiltrosEvaluacionesDto,
   ) {
-    const academiaId = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
-    return this.service.findAll(academiaId, { alumnoId, instructorId });
+    const academiaId =
+      user.rol === Rol.SUPER_ADMIN
+        ? (filtros.academiaId ?? null)
+        : user.academiaId;
+    return this.service.findAll(academiaId, filtros, user);
   }
 }

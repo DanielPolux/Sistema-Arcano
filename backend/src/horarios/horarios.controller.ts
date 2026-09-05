@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -29,8 +40,12 @@ export class HorariosController {
   // Agendado rápido desde la ficha del alumno: sin elegir instructor, se auto-asigna
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Post('agendar-rapido')
-  agendarRapido(@Body() dto: AgendarRapidoDto, @CurrentUser() user: JwtPayload) {
-    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : dto.academiaId;
+  agendarRapido(
+    @Body() dto: AgendarRapidoDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const academiaId =
+      user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : dto.academiaId;
     if (!academiaId) throw new ForbiddenException('academiaId requerido');
     return this.service.agendarRapido(academiaId, dto);
   }
@@ -45,13 +60,19 @@ export class HorariosController {
     @Query('duracionMinutos') duracionMinutos = '120',
     @Query('academiaId') academiaIdQuery?: string,
   ) {
-    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    const academiaId =
+      user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
     if (!academiaId) throw new ForbiddenException('academiaId requerido');
-    return this.service.huecosDisponibles(academiaId, alumnoId, new Date(fecha), Number(duracionMinutos));
+    return this.service.huecosDisponibles(
+      academiaId,
+      alumnoId,
+      new Date(fecha),
+      Number(duracionMinutos),
+    );
   }
 
-  // Alimenta el <select> de horario del formulario de alta/edición: de los 5 bloques fijos,
-  // cuáles están libres para el alumno/instructor/vehículo ya elegidos ese día.
+  // Alimenta el <select> de horario del formulario de alta/edición: de las horas de inicio
+  // válidas, cuáles están libres para el alumno/instructor/vehículo ya elegidos ese día.
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Get('bloques-libres')
   bloquesLibres(
@@ -63,12 +84,18 @@ export class HorariosController {
     @Query('excluirClaseId') excluirClaseId?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
-    const academiaId = user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    const academiaId =
+      user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
     if (!academiaId) throw new ForbiddenException('academiaId requerido');
-    return this.service.bloquesLibres(academiaId, new Date(fecha), { alumnoId, instructorId, vehiculoId }, excluirClaseId);
+    return this.service.bloquesLibres(
+      academiaId,
+      new Date(fecha),
+      { alumnoId, instructorId, vehiculoId },
+      excluirClaseId,
+    );
   }
 
-  // Vista principal del calendario semanal (grilla lun-sáb, 7am-6pm) que consume el frontend
+  // Vista principal del calendario semanal (grilla de los 7 días, 6am-8pm) que consume el frontend
   @Get('semana')
   async findSemana(
     @CurrentUser() user: JwtPayload,
@@ -78,37 +105,83 @@ export class HorariosController {
     @Query('alumnoId') alumnoId?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
-    let academiaId: string | null = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
+    let academiaId: string | null =
+      user.rol === Rol.SUPER_ADMIN
+        ? (academiaIdQuery ?? null)
+        : user.academiaId;
     let alumnoFiltro = alumnoId;
 
     // Un alumno solo puede ver su propio horario, nunca el de otros
     if (user.rol === Rol.ALUMNO) {
-      const alumno = await this.prisma.alumno.findUnique({ where: { usuarioId: user.sub } });
-      if (!alumno) throw new ForbiddenException('No hay un alumno vinculado a este usuario');
+      const alumno = await this.prisma.alumno.findUnique({
+        where: { usuarioId: user.sub },
+      });
+      if (!alumno)
+        throw new ForbiddenException(
+          'No hay un alumno vinculado a este usuario',
+        );
       alumnoFiltro = alumno.id;
     }
 
-    return this.service.findSemana(academiaId, new Date(desde), new Date(hasta), {
-      instructorId,
-      alumnoId: alumnoFiltro,
-    });
+    return this.service.findSemana(
+      academiaId,
+      new Date(desde),
+      new Date(hasta),
+      {
+        instructorId,
+        alumnoId: alumnoFiltro,
+      },
+    );
   }
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.findOne(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.findOne(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 
   // Admin agenda/reprograma; instructor puede marcar asistencia (estado) de sus propias clases
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA, Rol.INSTRUCTOR)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateClaseDto, @CurrentUser() user: JwtPayload) {
-    return this.service.update(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateClaseDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    let instructorId: string | undefined;
+    if (user.rol === Rol.INSTRUCTOR) {
+      const instructor = await this.prisma.instructor.findUnique({
+        where: { usuarioId: user.sub },
+      });
+      if (
+        !instructor ||
+        Object.keys(dto).some(
+          (k) => !['estado', 'notas', 'evaluacion'].includes(k),
+        )
+      ) {
+        throw new ForbiddenException(
+          'Solo puedes registrar asistencia y evaluación de tus clases',
+        );
+      }
+      instructorId = instructor.id;
+    }
+    return this.service.update(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+      dto,
+      instructorId,
+      user,
+    );
   }
 
   @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.remove(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.remove(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 }

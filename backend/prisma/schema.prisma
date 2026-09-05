@@ -31,6 +31,12 @@ enum EstadoPago {
   PAGADO
 }
 
+enum EstadoInscripcion {
+  ACTIVA
+  FINALIZADA
+  CANCELADA
+}
+
 enum TipoPractica {
   VIA_PUBLICA
   CIRCUITO
@@ -96,6 +102,7 @@ model Alumno {
   documentoId     String? // DNI
   fechaNacimiento DateTime?
   direccion       String?
+  observaciones   String?
   activo          Boolean   @default(true)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -181,6 +188,10 @@ model Clase {
   vehiculo   Vehiculo? @relation(fields: [vehiculoId], references: [id])
 
   evaluacion Evaluacion?
+  inscripcionId String?
+  inscripcion Inscripcion? @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+
+  @@index([inscripcionId])
 
   @@index([academiaId, horaInicio])
   @@index([instructorId, horaInicio])
@@ -190,6 +201,10 @@ model Clase {
 // Evaluación del desempeño del alumno en una clase concreta — 1 a 1 con Clase,
 // la registra el instructor al marcarla como completada.
 model Evaluacion {
+  logros String?
+  porMejorar String?
+  proximaClase String?
+  revisiones RevisionEvaluacion[]
   id            String          @id @default(cuid())
   nivel         NivelEvaluacion
   observaciones String?
@@ -200,6 +215,19 @@ model Evaluacion {
   clase   Clase  @relation(fields: [claseId], references: [id])
 
   @@map("evaluaciones")
+}
+
+model RevisionEvaluacion {
+  id String @id @default(cuid())
+  evaluacionId String
+  evaluacion Evaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+  autorId String?
+  autorNombre String
+  fecha DateTime @default(now())
+  anterior Json?
+  posterior Json
+  @@index([evaluacionId, fecha])
+  @@map("revisiones_evaluacion")
 }
 
 // Catálogo de planes que ofrece cada academia (ej. "Plan Básico — 10 horas").
@@ -270,12 +298,17 @@ model FormaPago {
 // El instructor NO se fija aquí: se asigna por clase (Clase.instructorId) porque
 // varía según disponibilidad, no queda atado a toda la inscripción.
 //
-// estadoPago/fechaPago ya NO se editan a mano: PagosService los recalcula solo cada vez que se
+// estadoPago/fechaPago no se editan a mano: se recalculan al cambiar el monto o cuando se
 // registra o anula un Pago (ver PagosService.recalcularEstadoPago), sumando los Pago.monto no
 // anulados de esta inscripción contra `monto`. Quedan como columnas (no 100% derivadas en la
 // consulta) para no tener que hacer ese cálculo cada vez que se lista/lee una inscripción — el
-// único que las escribe es PagosService.
+// cálculo compartido vive en pagos/recalcular-estado-pago.ts.
 model Inscripcion {
+  estado EstadoInscripcion @default(ACTIVA)
+  nombrePlan String
+  horasViaPublica Int
+  horasCircuito Int
+  clases Clase[]
   id          String     @id @default(cuid())
   fechaInicio DateTime
   monto       Decimal    @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
@@ -338,3 +371,4 @@ model Pago {
   @@index([inscripcionId])
   @@map("pagos")
 }
+

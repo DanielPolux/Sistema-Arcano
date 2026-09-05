@@ -10,7 +10,7 @@
   @if (mostrarForm()) {
     <div class="overlay" (click)="cerrarForm()">
       <form class="ficha-modal" (click)="$event.stopPropagation()" (ngSubmit)="guardar()">
-        <h2>Registro / Ficha de inscripción</h2>
+        <h2>{{ editandoId() ? 'Editar alumno' : 'Registro / Ficha de inscripción' }}</h2>
 
         <section>
           <h3>Datos del alumno</h3>
@@ -38,54 +38,60 @@
             Dirección
             <input name="direccion" [(ngModel)]="nuevo.direccion" />
           </label>
-        </section>
-
-        <section>
-          <h3>Datos del curso <span class="opcional">(opcional — se puede completar después)</span></h3>
-          <div class="col-2 categorias">
-            <span class="etiqueta">Categoría</span>
-            <div class="opciones">
-              @for (c of categorias(); track c.id) {
-                <label class="radio">
-                  <input type="radio" name="categoria" [value]="c.id" [(ngModel)]="nuevo.categoriaId" />
-                  {{ c.nombre }}
-                </label>
-              } @empty {
-                <span class="etiqueta">Sin categorías configuradas — agrégalas en Catálogos.</span>
-              }
-            </div>
-          </div>
           <label class="col-2">
-            Plan contratado
-            <select name="planId" [(ngModel)]="nuevo.planId" (ngModelChange)="onPlanChange()">
-              <option value="">Sin asignar todavía</option>
-              @for (p of planes(); track p.id) {
-                <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
-              }
-            </select>
-          </label>
-          <label>
-            Fecha de inicio
-            <input type="date" name="fechaInicio" [(ngModel)]="nuevo.fechaInicio" />
+            Observaciones
+            <textarea name="observaciones" rows="2" [(ngModel)]="nuevo.observaciones"></textarea>
           </label>
         </section>
 
-        <section>
-          <h3>Datos administrativos</h3>
-          <label>
-            Monto (S/)
-            <input type="number" name="monto" min="0" step="0.01" [(ngModel)]="nuevo.monto" />
-          </label>
-          <label>
-            Forma de pago
-            <select name="formaPagoId" [(ngModel)]="nuevo.formaPagoId">
-              <option value="">Sin asignar todavía</option>
-              @for (f of formasPago(); track f.id) {
-                <option [value]="f.id">{{ f.nombre }}</option>
-              }
-            </select>
-          </label>
-        </section>
+        @if (!editandoId()) {
+          <section>
+            <h3>Datos del curso <span class="opcional">(opcional — se puede completar después)</span></h3>
+            <div class="col-2 categorias">
+              <span class="etiqueta">Categoría</span>
+              <div class="opciones">
+                @for (c of categorias(); track c.id) {
+                  <label class="radio">
+                    <input type="radio" name="categoria" [value]="c.id" [(ngModel)]="nuevo.categoriaId" />
+                    {{ c.nombre }}
+                  </label>
+                } @empty {
+                  <span class="etiqueta">Sin categorías configuradas — agrégalas en Catálogos.</span>
+                }
+              </div>
+            </div>
+            <label class="col-2">
+              Plan contratado
+              <select name="planId" [(ngModel)]="nuevo.planId" (ngModelChange)="onPlanChange()">
+                <option value="">Sin asignar todavía</option>
+                @for (p of planes(); track p.id) {
+                  <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
+                }
+              </select>
+            </label>
+            <label>
+              Fecha de inicio
+              <input type="date" name="fechaInicio" [(ngModel)]="nuevo.fechaInicio" />
+            </label>
+          </section>
+
+          <section>
+            <h3>Datos administrativos</h3>
+            <label>
+              Monto (S/)
+              <input type="number" name="monto" min="0" step="0.01" [(ngModel)]="nuevo.monto" />
+            </label>
+            <label>
+              Forma de pago
+              <select name="formaPagoId" [(ngModel)]="nuevo.formaPagoId">
+                <option value="">Sin asignar todavía</option>
+                @for (f of formasPago(); track f.id) {
+                  <option [value]="f.id">{{ f.nombre }}</option>
+                }
+              </select>
+            </label>
+          </section>
+        }
 
         @if (error()) {
           <p class="error">{{ error() }}</p>
@@ -101,24 +107,70 @@
     </div>
   }
 
+  @if (mostrarModalPlan()) {
+    <div class="overlay" (click)="cerrarModalPlan()">
+      <div class="confirm-modal" (click)="$event.stopPropagation()">
+        <h2>Alumno inactivo</h2>
+        <p>
+          <strong>{{ alumnoParaPlan()?.nombre }}</strong> no tiene un plan contratado vigente — no tiene ninguna
+          inscripción activa, o ya agotó las horas de la que tenía. ¿Deseas registrarle un plan ahora?
+        </p>
+        <div class="acciones">
+          <button type="button" (click)="cerrarModalPlan()">Ahora no</button>
+          <button type="button" class="guardar" (click)="irAAgregarPlan()">Agregar plan</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="filtros">
+    <label class="filtro-campo">
+      Buscar alumno
+      <input type="search" name="busquedaNombre" placeholder="Nombre..." [(ngModel)]="busquedaNombre" />
+    </label>
+    <label class="filtro-campo">
+      Buscar por DNI
+      <input type="search" name="busquedaDni" placeholder="Documento..." [(ngModel)]="busquedaDni" />
+    </label>
+    <label class="filtro-campo">
+      Estado
+      <select name="filtroEstado" [(ngModel)]="filtroEstado">
+        <option value="">Todos</option>
+        @for (e of estados; track e) {
+          <option [value]="e">{{ estadoLabel[e] }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
   <table>
     <thead>
       <tr>
         <th>Nombre</th>
         <th>Teléfono</th>
         <th>Correo</th>
+        <th>Estado</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
-      @for (a of alumnos(); track a.id) {
+      @for (a of alumnosFiltrados(); track a.id) {
         <tr>
           <td><a [routerLink]="['/alumnos', a.id]">{{ a.nombre }}</a></td>
           <td>{{ a.telefono || '—' }}</td>
           <td>{{ a.email || '—' }}</td>
+          <td>
+            <span class="badge" [class.badge-inactivo]="a.estado === 'INACTIVO'">{{ estadoLabel[a.estado] }}</span>
+          </td>
+          <td class="acciones">
+            <button type="button" (click)="abrirEdicion(a)">Editar</button>
+          </td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="3">Sin alumnos registrados todavía.</td>
+          <td colspan="5">
+            {{ alumnos().length === 0 ? 'Sin alumnos registrados todavía.' : 'Ningún alumno coincide con los filtros.' }}
+          </td>
         </tr>
       }
     </tbody>

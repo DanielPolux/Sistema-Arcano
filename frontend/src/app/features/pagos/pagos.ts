@@ -1,4 +1,7 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
+import { CargaLista } from '../../shared/utils/carga-lista';
+import { map } from 'rxjs';
+import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { PagosService } from '../../core/services/pagos.service';
@@ -18,10 +21,14 @@ import { PageHeader } from '../../shared/components/page-header/page-header';
   templateUrl: './pagos.html',
   styleUrl: './pagos.scss',
 })
-export class Pagos implements OnInit {
-  pagos = signal<Pago[]>([]);
-  alumnos = signal<Alumno[]>([]);
-  formasPago = signal<FormaPago[]>([]);
+export class Pagos implements OnInit, OnDestroy {
+  readonly operacion = new OperacionConfiguracion();
+  readonly cargaPagos = new CargaLista<Pago>();
+  pagos = this.cargaPagos.datos;
+  readonly cargaAlumnos = new CargaLista<Alumno>();
+  alumnos = this.cargaAlumnos.datos;
+  readonly cargaFormasPago = new CargaLista<FormaPago>();
+  formasPago = this.cargaFormasPago.datos;
 
   filtroAlumnoId = signal('');
   filtroFormaPagoId = signal('');
@@ -30,7 +37,8 @@ export class Pagos implements OnInit {
 
   // Paso 1: elegir a cuál inscripción se le va a cobrar (solo las que tienen saldo)
   mostrarSelectorInscripcion = signal(false);
-  inscripcionesConSaldo = signal<Inscripcion[]>([]);
+  readonly cargaInscripcionesConSaldo = new CargaLista<Inscripcion>();
+  inscripcionesConSaldo = this.cargaInscripcionesConSaldo.datos;
 
   // Paso 2: el monto/forma de pago/fecha del abono
   inscripcionSeleccionada = signal<Inscripcion | null>(null);
@@ -42,29 +50,30 @@ export class Pagos implements OnInit {
     private inscripcionesService: InscripcionesService,
   ) {}
 
+  ngOnDestroy() { this.cargaPagos.destruir(); this.cargaAlumnos.destruir(); this.cargaFormasPago.destruir(); this.cargaInscripcionesConSaldo.destruir();  }
+
   ngOnInit() {
     this.cargar();
-    this.alumnosService.listar().subscribe((data) => this.alumnos.set(data));
-    this.catalogosService.listarFormasPago().subscribe((data) => this.formasPago.set(data));
+    this.cargaAlumnos.cargar(this.alumnosService.listar());
+    this.cargaFormasPago.cargar(this.catalogosService.listarFormasPago());
   }
 
   cargar() {
-    this.pagosService
-      .listar({
-        alumnoId: this.filtroAlumnoId() || undefined,
-        formaPagoId: this.filtroFormaPagoId() || undefined,
-        desde: this.filtroDesde() || undefined,
-        hasta: this.filtroHasta() || undefined,
-      })
-      .subscribe((data) => this.pagos.set(data));
+    if (this.filtroDesde() && this.filtroHasta() && this.filtroDesde() > this.filtroHasta()) {
+      this.cargaPagos.fallar('Desde debe ser anterior o igual a Hasta');
+      return;
+    }
+    this.cargaPagos.cargar(this.pagosService.listar({
+      alumnoId: this.filtroAlumnoId() || undefined,
+      formaPagoId: this.filtroFormaPagoId() || undefined,
+      desde: this.filtroDesde() || undefined,
+      hasta: this.filtroHasta() || undefined,
+    }));
   }
-
   abrirSelectorInscripcion() {
     this.inscripcionSeleccionada.set(null);
     this.mostrarSelectorInscripcion.set(true);
-    this.inscripcionesService
-      .listar()
-      .subscribe((data) => this.inscripcionesConSaldo.set(data.filter((i) => i.activo && i.saldoPendiente > 0)));
+    this.cargaInscripcionesConSaldo.cargar(this.inscripcionesService.listar().pipe(map(data => data.filter(i => i.saldoPendiente > 0))));
   }
 
   cerrarSelectorInscripcion() {
@@ -89,10 +98,13 @@ export class Pagos implements OnInit {
     if (!confirm(`¿Anular el pago de ${this.formatoMonto(pago.monto)}? Queda en el historial pero deja de contar para el saldo.`)) {
       return;
     }
-    this.pagosService.anular(pago.id).subscribe(() => this.cargar());
+    this.operacion.ejecutar(this.pagosService.anular(pago.id), () => this.cargar());
   }
 
   formatoMonto(monto: string | number): string {
     return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(monto));
   }
 }
+
+
+

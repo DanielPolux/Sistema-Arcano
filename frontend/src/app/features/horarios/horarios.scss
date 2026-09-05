@@ -1,11 +1,10 @@
-// El filtro de instructor vive dentro de la barra navy de app-page-header (slot [actions]),
-// por eso el texto va en blanco acá en vez del gris muted que usan los filtros normales.
+// Filtro integrado en la cabecera de página.
 .filtro-instructor {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.85rem;
-  color: white;
+  color: var(--color-text-muted);
   font-weight: 600;
 
   select {

@@ -14,8 +14,20 @@ export class EvaluacionesService {
     return this.http.post<Evaluacion>(this.base, dto);
   }
 
-  listar(filtros?: { alumnoId?: string; instructorId?: string }) {
+  listar(filtros?: {
+    alumnoId?: string;
+    instructorId?: string;
+    busqueda?: string;
+    inscripcionId?: string;
+    desde?: string;
+    hasta?: string;
+    nivel?: string;
+  }) {
     const params: Record<string, string> = {};
+    for (const clave of ['inscripcionId', 'desde', 'hasta', 'nivel'] as const) {
+      if (filtros?.[clave]) params[clave] = filtros[clave]!;
+    }
+    if (filtros?.busqueda) params['busqueda'] = filtros.busqueda;
     if (filtros?.alumnoId) params['alumnoId'] = filtros.alumnoId;
     if (filtros?.instructorId) params['instructorId'] = filtros.instructorId;
     return this.http.get<Evaluacion[]>(this.base, { params });

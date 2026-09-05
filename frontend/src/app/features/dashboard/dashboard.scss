@@ -15,7 +15,7 @@
   gap: 0.3rem;
 
   .valor {
-    font-size: 1.9rem;
+    font-size: 2rem;
     font-weight: 600;
     color: var(--color-primary);
     line-height: 1;
@@ -29,7 +29,7 @@
 
 .paneles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 1rem;
 }
 
@@ -43,8 +43,8 @@
     margin: 0 0 1rem;
     font-size: 0.95rem;
     color: var(--color-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    text-transform: none;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -205,7 +205,7 @@
 
 .graficos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 1rem;
 }
 
@@ -240,20 +240,54 @@
   margin: -0.5rem 0 0.75rem;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    text-align: left;
-    padding: 0.5rem 0.6rem;
-    border-bottom: 1px solid var(--color-border);
-    font-size: 0.88rem;
+.stat-tile {
+  border-top: 3px solid var(--color-primary);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  gap: 12px;
+}
+.stat-tile .etiqueta {
+  order: -1;
+  font-weight: 500;
+}
+.panel {
+  min-width: 0;
+  box-shadow: var(--shadow-card);
+}
+.panel-header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.chip.chip-good {
+  background: #edf7f1;
+  color: #23633f;
+}
+.chip.chip-warning {
+  background: #fcf5e6;
+  color: #795817;
+}
+.chip.chip-critical {
+  background: #fbeef0;
+  color: #a52c3b;
+}
+.meter-track {
+  height: 9px;
+}
+.analisis {
+  padding-top: 8px;
+}
+@media (max-width: 680px) {
+  .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-
-  th {
-    color: var(--color-text-muted);
-    font-weight: 600;
+  .stat-tile {
+    padding: 16px;
+  }
+  .stat-tile .valor {
+    font-size: 1.6rem;
+  }
+  .filtro-rango {
+    flex-wrap: wrap;
   }
 }

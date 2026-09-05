@@ -1,9 +1,16 @@
-import { IsDateString, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsDateString,
+  IsEmail,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 // Un <input> vacío en el frontend manda "", no ausente: sin este Transform,
 // @IsOptional() no lo detecta como "no enviado" y @IsEmail()/@IsDateString() lo rechazan.
-const vacioAUndefined = ({ value }: { value: unknown }) => (value === '' ? undefined : value);
+const vacioANull = ({ value }: { value: unknown }) =>
+  value === '' ? null : value;
 
 export class CreateAlumnoDto {
   @IsString()
@@ -12,25 +19,29 @@ export class CreateAlumnoDto {
 
   @IsOptional()
   @IsString()
-  telefono?: string;
+  telefono?: string | null;
 
   @IsOptional()
-  @Transform(vacioAUndefined)
+  @Transform(vacioANull)
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
-  documentoId?: string;
+  documentoId?: string | null;
 
   @IsOptional()
-  @Transform(vacioAUndefined)
+  @Transform(vacioANull)
   @IsDateString()
-  fechaNacimiento?: string;
+  fechaNacimiento?: string | null;
 
   @IsOptional()
   @IsString()
-  direccion?: string;
+  direccion?: string | null;
+
+  @IsOptional()
+  @IsString()
+  observaciones?: string | null;
 
   // Solo SUPER_ADMIN la manda explícita (para crear alumnos en cualquier academia);
   // para ADMIN_ACADEMIA el controller la sobreescribe con la suya.

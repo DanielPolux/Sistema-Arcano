@@ -1,6 +1,7 @@
+import { OperacionConfiguracion } from '../../../shared/utils/operacion-configuracion';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AlumnosService } from '../../../core/services/alumnos.service';
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { HorariosService } from '../../../core/services/horarios.service';
@@ -23,6 +24,26 @@ const DURACION_AGENDADO_HORAS = 2; // el botón de agendar clase siempre propone
   styleUrl: './alumno-detalle.scss',
 })
 export class AlumnoDetalle implements OnInit {
+  readonly operacionEstado = new OperacionConfiguracion();
+  filtroInscripcion = signal('');
+  pagosVisibles = computed(() =>
+    this.pagos().filter(
+      (p) => !this.filtroInscripcion() || p.inscripcion.id === this.filtroInscripcion(),
+    ),
+  );
+  evaluacionesVisibles = computed(() =>
+    this.evaluaciones().filter(
+      (e) => !this.filtroInscripcion() || e.clase.inscripcionId === this.filtroInscripcion(),
+    ),
+  );
+  cambiarEstado(i: Inscripcion, estado: Inscripcion['estado']) {
+    this.operacionEstado.ejecutar(this.inscripcionesService.actualizar(i.id, { estado }), () => {
+      this.inscripcionesService
+        .listar(this.alumnoId)
+        .subscribe((data) => this.inscripciones.set(data));
+      this.alumnosService.obtener(this.alumnoId).subscribe((a) => this.alumno.set(a));
+    });
+  }
   readonly estadoPagoLabel = ESTADO_PAGO_LABEL;
   readonly tipoPracticaLabel = TIPO_PRACTICA_LABEL;
   readonly nivelLabel = NIVEL_LABEL;
@@ -32,28 +53,34 @@ export class AlumnoDetalle implements OnInit {
   alumno = signal<Alumno | null>(null);
   inscripciones = signal<Inscripcion[]>([]);
   proximasClases = signal<Clase[]>([]);
+  clasesSinInscripcion = signal<Clase[]>([]);
   evaluaciones = signal<Evaluacion[]>([]);
   pagos = signal<Pago[]>([]);
-  mostrarFormPago = signal(false);
-  horasRealizadas = signal(0); // solo clases COMPLETADA — para la barra de progreso
-  horasComprometidas = signal(0); // COMPLETADA + PROGRAMADA — para saber cuánto queda del plan
-
-  inscripcionActiva = computed(() => this.inscripciones().find((i) => i.activo) ?? null);
-  horasContratadas = computed(() => {
-    const i = this.inscripcionActiva();
-    return i ? i.plan.horasViaPublica + i.plan.horasCircuito : 0;
-  });
-  horasDisponibles = computed(() => Math.max(0, this.horasContratadas() - this.horasComprometidas()));
-
-  // Sin plan activo, o sin las 2h que se proponen por defecto al agendar: no se puede agendar
-  puedeAgendar = computed(() => this.inscripcionActiva() !== null && this.horasDisponibles() >= DURACION_AGENDADO_HORAS);
-
+  inscripcionParaPago = signal<Inscripcion | null>(null);
+  inscripcionesActivas = computed(() => this.inscripciones().filter((i) => i.activo));
+  horasRealizadas = computed(() => this.alumno()?.horasRealizadas ?? 0);
+  horasContratadas = computed(() => this.alumno()?.horasContratadas ?? 0);
+  horasDisponibles = computed(() => this.alumno()?.horasDisponibles ?? 0);
+  progresoHoras = computed(() =>
+    this.horasContratadas()
+      ? Math.min(100, (this.horasRealizadas() / this.horasContratadas()) * 100)
+      : 0,
+  );
+  puedeAgendar = computed(
+    () =>
+      this.inscripcionesActivas().length > 0 && this.horasDisponibles() >= DURACION_AGENDADO_HORAS,
+  );
   mostrarForm = signal(false);
+
+  // Se muestra una sola vez al entrar, si el alumno llega INACTIVO (ver AlumnosService.conEstado
+  // en el backend — sin inscripción activa y/o ya agotó las horas contratadas).
+  mostrarModalPlan = signal(false);
 
   private alumnoId = '';
 
   constructor(
     private route: ActivatedRoute,
+    private router: Router,
     private alumnosService: AlumnosService,
     private inscripcionesService: InscripcionesService,
     private horariosService: HorariosService,
@@ -63,9 +90,16 @@ export class AlumnoDetalle implements OnInit {
 
   ngOnInit() {
     this.alumnoId = this.route.snapshot.paramMap.get('id')!;
-    this.alumnosService.obtener(this.alumnoId).subscribe((a) => this.alumno.set(a));
-    this.inscripcionesService.listar(this.alumnoId).subscribe((data) => this.inscripciones.set(data));
-    this.evaluacionesService.listar({ alumnoId: this.alumnoId }).subscribe((data) => this.evaluaciones.set(data));
+    this.alumnosService.obtener(this.alumnoId).subscribe((a) => {
+      this.alumno.set(a);
+      if (a.estado === 'INACTIVO') this.mostrarModalPlan.set(true);
+    });
+    this.inscripcionesService
+      .listar(this.alumnoId)
+      .subscribe((data) => this.inscripciones.set(data));
+    this.evaluacionesService
+      .listar({ alumnoId: this.alumnoId })
+      .subscribe((data) => this.evaluaciones.set(data));
     this.cargarPagos();
     this.cargarClases();
   }
@@ -81,6 +115,7 @@ export class AlumnoDetalle implements OnInit {
     hasta.setFullYear(hasta.getFullYear() + 1);
 
     this.horariosService.semana(desde, hasta, { alumnoId: this.alumnoId }).subscribe((clases) => {
+      this.clasesSinInscripcion.set(clases.filter(c => !c.inscripcionId));
       const ahora = new Date();
 
       this.proximasClases.set(
@@ -89,16 +124,6 @@ export class AlumnoDetalle implements OnInit {
           .sort((a, b) => new Date(a.horaInicio).getTime() - new Date(b.horaInicio).getTime())
           .slice(0, 5),
       );
-
-      const horasDe = (estado: EstadoClase) =>
-        clases
-          .filter((c) => c.estado === estado)
-          .reduce((acc, c) => acc + (new Date(c.horaFin).getTime() - new Date(c.horaInicio).getTime()) / 60000, 0) / 60;
-
-      const realizadas = horasDe(EstadoClase.COMPLETADA);
-      const programadas = horasDe(EstadoClase.PROGRAMADA);
-      this.horasRealizadas.set(Math.round(realizadas * 100) / 100);
-      this.horasComprometidas.set(Math.round((realizadas + programadas) * 100) / 100);
     });
   }
 
@@ -107,23 +132,40 @@ export class AlumnoDetalle implements OnInit {
     this.mostrarForm.set(true);
   }
 
+  cerrarModalPlan() {
+    this.mostrarModalPlan.set(false);
+  }
+
+  // Manda a Inscripciones con el alumno ya elegido — ahí ya sabe abrir el formulario solo
+  // (ver Inscripciones.ngOnInit, que lee este mismo query param).
+  irAAgregarPlan() {
+    this.mostrarModalPlan.set(false);
+    this.router.navigate(['/inscripciones'], { queryParams: { alumnoId: this.alumnoId } });
+  }
+
   onFormGuardado() {
     this.mostrarForm.set(false);
     this.cargarClases();
+    this.inscripcionesService.listar(this.alumnoId).subscribe(data => this.inscripciones.set(data));
+    this.alumnosService.obtener(this.alumnoId).subscribe((a) => this.alumno.set(a));
   }
 
-  abrirFormPago() {
-    if (!this.inscripcionActiva()) return;
-    this.mostrarFormPago.set(true);
+  abrirFormPago(inscripcion: Inscripcion) {
+    if (inscripcion.saldoPendiente <= 0) return;
+    this.inscripcionParaPago.set(inscripcion);
   }
 
   onPagoGuardado() {
-    this.mostrarFormPago.set(false);
-    this.inscripcionesService.listar(this.alumnoId).subscribe((data) => this.inscripciones.set(data));
+    this.inscripcionParaPago.set(null);
+    this.inscripcionesService
+      .listar(this.alumnoId)
+      .subscribe((data) => this.inscripciones.set(data));
     this.cargarPagos();
   }
 
   formatoMonto(monto: string | number): string {
-    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(monto));
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(
+      Number(monto),
+    );
   }
 }

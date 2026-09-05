@@ -1,25 +1,126 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Alumno, EstadoClase } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAlumnoDto } from './dto/create-alumno.dto';
 import { UpdateAlumnoDto } from './dto/update-alumno.dto';
 import { CreateAlumnoConInscripcionDto } from './dto/create-alumno-con-inscripcion.dto';
+
+export type EstadoAlumno = 'ACTIVO' | 'INACTIVO';
 
 @Injectable()
 export class AlumnosService {
   constructor(private prisma: PrismaService) {}
 
   /**
+   * Decora cada alumno con `estado` (ACTIVO/INACTIVO), derivado igual que
+   * `HorariosService.calcularHorasDisponibles` (mismo criterio de "horas disponibles" que decide
+   * si se puede agendar): ACTIVO si tiene al menos una inscripción activa Y todavía le quedan
+   * horas contratadas por dictar; INACTIVO si no tiene ninguna inscripción activa (nunca se
+   * matriculó o su plan quedó desactivado) o si ya usó todas las horas contratadas (culminó el
+   * plan). No se guarda en la tabla — se recalcula en cada lectura a partir de Inscripcion/Clase,
+   * mismo espíritu que el resto de los campos derivados del sistema (ver saldoPendiente en
+   * InscripcionesService.conSaldos).
+   */
+  private async conEstado<T extends Alumno>(
+    alumnos: T[],
+  ): Promise<
+    (T & {
+      estado: EstadoAlumno;
+      horasContratadas: number;
+      horasComprometidas: number;
+      horasRealizadas: number;
+      horasDisponibles: number;
+    })[]
+  > {
+    if (alumnos.length === 0) return [];
+    const alumnoIds = alumnos.map((a) => a.id);
+
+    const [inscripcionesActivas, clases] = await Promise.all([
+      this.prisma.inscripcion.findMany({
+        where: { alumnoId: { in: alumnoIds }, activo: true },
+        select: {
+          alumnoId: true,
+          horasViaPublica: true,
+          horasCircuito: true,
+        },
+      }),
+      this.prisma.clase.findMany({
+        where: {
+          alumnoId: { in: alumnoIds },
+          estado: { in: [EstadoClase.COMPLETADA, EstadoClase.PROGRAMADA] },
+          inscripcion: { estado: 'ACTIVA', activo: true },
+        },
+        select: {
+          alumnoId: true,
+          horaInicio: true,
+          horaFin: true,
+          estado: true,
+        },
+      }),
+    ]);
+
+    const contratadasPorAlumno = new Map<string, number>();
+    for (const i of inscripcionesActivas) {
+      const horas = i.horasViaPublica + i.horasCircuito;
+      contratadasPorAlumno.set(
+        i.alumnoId,
+        (contratadasPorAlumno.get(i.alumnoId) ?? 0) + horas,
+      );
+    }
+
+    const usadasPorAlumno = new Map<string, number>();
+    const realizadasPorAlumno = new Map<string, number>();
+    for (const c of clases) {
+      const horas = (c.horaFin.getTime() - c.horaInicio.getTime()) / 3600000;
+      usadasPorAlumno.set(
+        c.alumnoId,
+        (usadasPorAlumno.get(c.alumnoId) ?? 0) + horas,
+      );
+      if (c.estado === EstadoClase.COMPLETADA)
+        realizadasPorAlumno.set(
+          c.alumnoId,
+          (realizadasPorAlumno.get(c.alumnoId) ?? 0) + horas,
+        );
+    }
+
+    return alumnos.map((a) => {
+      const contratadas = contratadasPorAlumno.get(a.id) ?? 0;
+      const disponibles = contratadas - (usadasPorAlumno.get(a.id) ?? 0);
+      const estado: EstadoAlumno =
+        contratadas > 0 && disponibles > 0 ? 'ACTIVO' : 'INACTIVO';
+      return {
+        ...a,
+        estado,
+        horasContratadas: contratadas,
+        horasComprometidas: usadasPorAlumno.get(a.id) ?? 0,
+        horasRealizadas: realizadasPorAlumno.get(a.id) ?? 0,
+        horasDisponibles: Math.max(0, disponibles),
+      };
+    });
+  }
+
+  /**
    * Registro combinado (ver README/mockup "Ficha de inscripción"): crea el Alumno y, si se
    * completó la sección de inscripción, la Inscripcion junto con él, en una sola transacción —
    * si algo falla (p. ej. un plan que ya no pertenece a esta academia) no queda un alumno a medias.
    */
-  async crearConInscripcion(academiaId: string, dto: CreateAlumnoConInscripcionDto) {
+  async crearConInscripcion(
+    academiaId: string,
+    dto: CreateAlumnoConInscripcionDto,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const alumno = await tx.alumno.create({
         data: {
           ...dto.alumno,
           academiaId,
-          fechaNacimiento: dto.alumno.fechaNacimiento ? new Date(dto.alumno.fechaNacimiento) : undefined,
+          fechaNacimiento: dto.alumno.fechaNacimiento
+            ? new Date(dto.alumno.fechaNacimiento)
+            : undefined,
         },
       });
 
@@ -33,12 +134,25 @@ export class AlumnosService {
         tx.categoriaLicencia.findUnique({ where: { id: categoriaId } }),
         tx.formaPago.findUnique({ where: { id: formaPagoId } }),
       ]);
-      if (!plan || plan.academiaId !== academiaId) throw new BadRequestException('Plan inválido para esta academia');
-      if (!categoria || categoria.academiaId !== academiaId) {
-        throw new BadRequestException('Categoría de licencia inválida para esta academia');
+      if (!plan || !plan.activo || plan.academiaId !== academiaId)
+        throw new BadRequestException('Plan inválido para esta academia');
+      if (
+        !categoria ||
+        !categoria.activo ||
+        categoria.academiaId !== academiaId
+      ) {
+        throw new BadRequestException(
+          'Categoría de licencia inválida para esta academia',
+        );
       }
-      if (!formaPago || formaPago.academiaId !== academiaId) {
-        throw new BadRequestException('Forma de pago inválida para esta academia');
+      if (
+        !formaPago ||
+        !formaPago.activo ||
+        formaPago.academiaId !== academiaId
+      ) {
+        throw new BadRequestException(
+          'Forma de pago inválida para esta academia',
+        );
       }
 
       const inscripcion = await tx.inscripcion.create({
@@ -46,6 +160,9 @@ export class AlumnosService {
           academiaId,
           alumnoId: alumno.id,
           planId,
+          nombrePlan: plan.nombre,
+          horasViaPublica: plan.horasViaPublica,
+          horasCircuito: plan.horasCircuito,
           categoriaId,
           formaPagoId,
           fechaInicio: new Date(dto.inscripcion.fechaInicio),
@@ -69,17 +186,20 @@ export class AlumnosService {
       data: {
         ...dto,
         academiaId: dto.academiaId,
-        fechaNacimiento: dto.fechaNacimiento ? new Date(dto.fechaNacimiento) : undefined,
+        fechaNacimiento: dto.fechaNacimiento
+          ? new Date(dto.fechaNacimiento)
+          : undefined,
       },
     });
   }
 
   // academiaId === null solo lo puede pedir SUPER_ADMIN (ver todas las academias)
-  findAll(academiaId: string | null) {
-    return this.prisma.alumno.findMany({
+  async findAll(academiaId: string | null) {
+    const alumnos = await this.prisma.alumno.findMany({
       where: academiaId ? { academiaId } : undefined,
       orderBy: { nombre: 'asc' },
     });
+    return this.conEstado(alumnos);
   }
 
   async findOne(id: string, academiaId: string | null) {
@@ -88,19 +208,30 @@ export class AlumnosService {
     if (academiaId && alumno.academiaId !== academiaId) {
       throw new ForbiddenException('No tienes acceso a este alumno');
     }
-    return alumno;
+    return (await this.conEstado([alumno]))[0];
   }
 
   async update(id: string, academiaId: string | null, dto: UpdateAlumnoDto) {
     await this.findOne(id, academiaId);
     return this.prisma.alumno.update({
       where: { id },
-      data: { ...dto, fechaNacimiento: dto.fechaNacimiento ? new Date(dto.fechaNacimiento) : undefined },
+      data: {
+        ...dto,
+        fechaNacimiento:
+          dto.fechaNacimiento === undefined
+            ? undefined
+            : dto.fechaNacimiento
+              ? new Date(dto.fechaNacimiento)
+              : null,
+      },
     });
   }
 
   async remove(id: string, academiaId: string | null) {
     await this.findOne(id, academiaId);
-    return this.prisma.alumno.update({ where: { id }, data: { activo: false } });
+    return this.prisma.alumno.update({
+      where: { id },
+      data: { activo: false },
+    });
   }
 }

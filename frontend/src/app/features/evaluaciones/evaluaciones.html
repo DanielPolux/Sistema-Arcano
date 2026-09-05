@@ -1,10 +1,110 @@
 <div class="evaluaciones-page">
-  <app-page-header titulo="Evaluaciones" subtitulo="Desempeño registrado por los instructores al completar cada clase.">
+  <app-page-header
+    titulo="Evaluaciones"
+    subtitulo="Desempeño registrado por los instructores al completar cada clase."
+  >
     <svg icon viewBox="0 0 24 24">
-      <polygon points="12,3 14.7,9.2 21.5,9.9 16.3,14.4 17.8,21 12,17.4 6.2,21 7.7,14.4 2.5,9.9 9.3,9.2" />
+      <polygon
+        points="12,3 14.7,9.2 21.5,9.9 16.3,14.4 17.8,21 12,17.4 6.2,21 7.7,14.4 2.5,9.9 9.3,9.2"
+      />
     </svg>
+    <label actions class="filtro-alumno">
+      Alumno
+      <span class="buscador">
+        <input
+          type="search"
+          placeholder="DNI o nombre..."
+          [(ngModel)]="busquedaAlumno"
+          (ngModelChange)="onBusquedaInput()"
+          (focus)="mostrarSugerencias.set(true)"
+          (blur)="onBlurBusqueda()"
+        />
+        @if (busquedaAlumno()) {
+          <button type="button" class="limpiar" title="Quitar filtro" (click)="limpiarBusqueda()">
+            ×
+          </button>
+        }
+        @if (mostrarSugerencias() && busquedaAlumno()) {
+          <ul class="sugerencias">
+            @for (a of sugerencias(); track a.id) {
+              <li>
+                <button type="button" (click)="elegirAlumno(a)">
+                  {{ a.nombre }}
+                  @if (a.documentoId) {
+                    <span class="dni">DNI {{ a.documentoId }}</span>
+                  }
+                </button>
+              </li>
+            } @empty {
+              <li class="vacio">Sin alumnos que coincidan.</li>
+            }
+          </ul>
+        }
+      </span>
+    </label>
   </app-page-header>
+  @if (cargaEvaluaciones.error() || cargaAlumnos.error()) {
+    <p class="config-error" role="alert">
+      {{ cargaEvaluaciones.error() || cargaAlumnos.error() }}
+      <button type="button" (click)="ngOnInit()">Reintentar</button>
+    </p>
+  }
 
+  <section class="filtros-detalle" aria-label="Filtros de evaluaciones">
+    <label
+      >Inscripción<select [(ngModel)]="filtros.inscripcionId" (ngModelChange)="cargar()">
+        <option value="">Todos los planes</option>
+        @for (i of inscripciones(); track i.id) {
+          <option [value]="i.id">
+            {{ i.alumno }} · {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}
+          </option>
+        }
+      </select></label
+    >
+    <label
+      >Instructor<select [(ngModel)]="filtros.instructorId" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        @for (i of instructores(); track i.id) {
+          <option [value]="i.id">{{ i.nombre }}</option>
+        }
+      </select></label
+    >
+    <label>Desde<input type="date" [(ngModel)]="filtros.desde" (ngModelChange)="cargar()" /></label>
+    <label>Hasta<input type="date" [(ngModel)]="filtros.hasta" (ngModelChange)="cargar()" /></label>
+    <label
+      >Nivel<select [(ngModel)]="filtros.nivel" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        @for (n of niveles; track n) {
+          <option [value]="n">{{ nivelLabel[n] }}</option>
+        }
+      </select></label
+    >
+  </section>
+  @if (catalogo.error()) {
+    <p role="alert">
+      No se pudieron cargar las opciones de filtros.
+      <button (click)="ngOnInit()">Reintentar</button>
+    </p>
+  }
+  @if (filtroAlumnoId() && evaluaciones().length) {
+    <section class="progreso">
+      <h2>Evolución del alumno</h2>
+      <p>
+        Secuencia de evaluaciones según los filtros. Selecciona «Todos los planes» para comparar
+        inscripciones.
+      </p>
+      <ol>
+        @for (e of progreso(); track e.id) {
+          <li>
+            {{ e.clase.horaInicio | date: 'dd/MM/yyyy' }} ·
+            {{ e.clase.inscripcion?.nombrePlan || 'Sin inscripción asignada' }} ·
+            {{ tipoPracticaLabel[e.clase.tipoPractica] }} ·
+            <strong>{{ nivelLabel[e.nivel] }}</strong>
+          </li>
+        }
+      </ol>
+    </section>
+  }
   <div class="tabla-wrap">
     <table>
       <thead>
@@ -12,17 +112,22 @@
           <th>Alumno</th>
           <th>Instructor</th>
           <th>Fecha</th>
+          <th>Plan</th>
           <th>Práctica</th>
           <th>Nivel</th>
-          <th>Observaciones</th>
+          <th>Detalle</th>
         </tr>
       </thead>
       <tbody>
         @for (e of evaluaciones(); track e.id) {
           <tr>
-            <td>{{ e.clase.alumno.nombre }}</td>
+            <td>
+              {{ e.clase.alumno.nombre
+              }}<small class="dni">{{ e.clase.alumno.documentoId || 'Sin DNI' }}</small>
+            </td>
             <td>{{ e.clase.instructor.nombre }}</td>
             <td>{{ e.clase.horaInicio | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ e.clase.inscripcion?.nombrePlan || 'Sin inscripción asignada' }}</td>
             <td>{{ tipoPracticaLabel[e.clase.tipoPractica] }}</td>
             <td>
               <span class="estrellas" [title]="nivelLabel[e.nivel]">
@@ -32,14 +137,115 @@
               </span>
               <span class="nivel-texto">{{ nivelLabel[e.nivel] }}</span>
             </td>
-            <td>{{ e.observaciones || '—' }}</td>
+            <td>
+              <details>
+                <summary>Ver evaluación</summary>
+                <dl>
+                  <dt>Logros</dt>
+                  <dd>{{ e.logros || 'Sin registro' }}</dd>
+                  <dt>Por mejorar</dt>
+                  <dd>{{ e.porMejorar || 'Sin registro' }}</dd>
+                  <dt>Próxima clase</dt>
+                  <dd>{{ e.proximaClase || 'Sin registro' }}</dd>
+                  @if (e.observaciones) {
+                    <dt>Observaciones anteriores / adicionales</dt>
+                    <dd>{{ e.observaciones }}</dd>
+                  }
+                </dl>
+                @if (e.puedeEditar) {
+                  <button type="button" (click)="abrirCorreccion(e)">Corregir evaluación</button>
+                }
+                <details>
+                  <summary>Registro de cambios</summary>
+                  @for (r of e.revisiones; track r.id) {
+                    <p>
+                      <strong>{{ r.autorNombre }}</strong> ·
+                      {{ r.fecha | date: 'dd/MM/yyyy HH:mm' }}
+                    </p>
+                    @for (c of cambios(r); track c.campo) {
+                      <p>{{ c.campo }}: {{ c.antes }} → {{ c.despues }}</p>
+                    }
+                  } @empty {
+                    <p>Evaluación anterior al registro de cambios.</p>
+                  }
+                </details>
+              </details>
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="6">Sin evaluaciones registradas todavía.</td>
+            <td colspan="7">
+              {{
+                cargaEvaluaciones.cargando()
+                  ? 'Cargando…'
+                  : cargaEvaluaciones.error()
+                    ? 'No se pudo cargar la lista.'
+                    : busquedaAlumno()
+                      ? 'Sin evaluaciones que coincidan con la búsqueda.'
+                      : 'Sin evaluaciones registradas todavía.'
+              }}
+            </td>
           </tr>
         }
       </tbody>
     </table>
   </div>
 </div>
+
+@if (editando(); as e) {
+  <div class="correccion-overlay">
+    <form class="correccion-modal" (ngSubmit)="guardarCorreccion()">
+      <h2>Corregir evaluación</h2>
+      <p>{{ e.clase.alumno.nombre }} · {{ e.clase.horaInicio | date: 'dd/MM/yyyy' }}</p>
+      <label
+        >Nivel<select
+          name="nivel"
+          [(ngModel)]="correccion.nivel"
+          [disabled]="operacion.pendiente()"
+        >
+          @for (n of niveles; track n) {
+            <option [value]="n">{{ nivelLabel[n] }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Logros<textarea
+          name="logros"
+          [(ngModel)]="correccion.logros"
+          [disabled]="operacion.pendiente()"
+        ></textarea>
+      </label>
+      <label
+        >Por mejorar<textarea
+          name="porMejorar"
+          [(ngModel)]="correccion.porMejorar"
+          [disabled]="operacion.pendiente()"
+        ></textarea>
+      </label>
+      <label
+        >Próxima clase<textarea
+          name="proximaClase"
+          [(ngModel)]="correccion.proximaClase"
+          [disabled]="operacion.pendiente()"
+        ></textarea>
+      </label>
+      @if (e.observaciones) {
+        <label
+          >Observaciones anteriores / adicionales<textarea
+            name="observaciones"
+            [(ngModel)]="correccion.observaciones"
+            [disabled]="operacion.pendiente()"
+          ></textarea>
+        </label>
+      }
+      @if (operacion.error()) {
+        <p role="alert">{{ operacion.error() }}</p>
+      }
+      <button type="button" (click)="editando.set(null)" [disabled]="operacion.pendiente()">
+        Cancelar</button
+      ><button type="submit" [disabled]="operacion.pendiente()">
+        {{ operacion.pendiente() ? 'Guardando...' : 'Guardar corrección' }}
+      </button>
+    </form>
+  </div>
+}

@@ -1,3 +1,7 @@
+import { InscripcionesService } from '../../../core/services/inscripciones.service';
+import { Inscripcion } from '../../../core/models/inscripcion.model';
+import { CargaLista } from '../../../shared/utils/carga-lista';
+import { inject, OnDestroy } from '@angular/core';
 import { Component, EventEmitter, Input, OnInit, Output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +11,12 @@ import { AlumnosService } from '../../../core/services/alumnos.service';
 import { InstructoresService } from '../../../core/services/instructores.service';
 import { VehiculosService } from '../../../core/services/vehiculos.service';
 import { EvaluacionesService } from '../../../core/services/evaluaciones.service';
-import { Clase, EstadoClase, TIPO_PRACTICA_LABEL, TipoPractica } from '../../../core/models/clase.model';
+import {
+  Clase,
+  EstadoClase,
+  TIPO_PRACTICA_LABEL,
+  TipoPractica,
+} from '../../../core/models/clase.model';
 import { Alumno } from '../../../core/models/alumno.model';
 import { Instructor } from '../../../core/models/instructor.model';
 import { Vehiculo } from '../../../core/models/vehiculo.model';
@@ -25,11 +34,26 @@ const ESTADOS_CLASE = [
 const TIPOS_PRACTICA = Object.values(TipoPractica);
 const NIVELES_EVALUACION = Object.values(NivelEvaluacion);
 
-// Bloques fijos de 2 horas en los que se puede agendar una clase — mismos que valida el backend
-// (ver HORAS_INICIO_VALIDAS en horarios.service.ts). No hay horario libre: solo se puede elegir
-// uno de estos cinco (nótese el hueco de 1 a 2pm = refrigerio).
-const HORAS_INICIO_VALIDAS = [7, 9, 11, 14, 16];
+// Horas de inicio válidas para una clase — mismas que valida el backend (ver
+// generarHorasInicioValidas/HORAS_INICIO_VALIDAS en horarios.service.ts): cualquier hora en punto
+// entre las 6am y las 8pm, sin que la clase (siempre de 2h) se cruce con el refrigerio de 1 a 2pm.
+const HORA_APERTURA = 6;
+const HORA_CIERRE = 20;
+const ALMUERZO_INICIO = 13;
+const ALMUERZO_FIN = 14;
 const DURACION_DEFECTO_HORAS = 2;
+
+function generarHorasInicioValidas(): number[] {
+  const horas: number[] = [];
+  for (let hora = HORA_APERTURA; hora + DURACION_DEFECTO_HORAS <= HORA_CIERRE; hora++) {
+    const finBloque = hora + DURACION_DEFECTO_HORAS;
+    const cruzaRefrigerio = hora < ALMUERZO_FIN && finBloque > ALMUERZO_INICIO;
+    if (!cruzaRefrigerio) horas.push(hora);
+  }
+  return horas;
+}
+
+const HORAS_INICIO_VALIDAS = generarHorasInicioValidas();
 
 interface OpcionSlot {
   valor: number;
@@ -81,7 +105,6 @@ function proximoSlotDisponible(): { fecha: Date; hora: number } {
 
   const manana = new Date(ahora);
   manana.setDate(manana.getDate() + 1);
-  if (manana.getDay() === 0) manana.setDate(manana.getDate() + 1); // domingo -> lunes
   return { fecha: manana, hora: HORAS_INICIO_VALIDAS[0] };
 }
 
@@ -96,7 +119,21 @@ function proximoSlotDisponible(): { fecha: Date; hora: number } {
   templateUrl: './clase-form-modal.html',
   styleUrl: './clase-form-modal.scss',
 })
-export class ClaseFormModal implements OnInit {
+export class ClaseFormModal implements OnInit, OnDestroy {
+  private inscripcionesService = inject(InscripcionesService);
+  readonly cargaInscripciones = new CargaLista<Inscripcion>();
+  inscripcionId = '';
+  private ultimoAlumno = '';
+  ngOnDestroy() {
+    this.cargaInscripciones.destruir();
+  }
+  reintentarPlanes() {
+    this.ultimoAlumno = '';
+    this.onFiltroSlotCambiado();
+  }
+  inscripcionesDisponibles() {
+    return this.cargaInscripciones.datos().filter((i) => i.activo && i.estado === 'ACTIVA');
+  }
   @Input() modo: ModoClaseForm = 'crear';
   @Input() clase: Clase | null = null; // presente en 'editar' y 'asistencia'
   @Input() alumnoFijo: Alumno | null = null; // fija y bloquea el alumno (desde la ficha del alumno)
@@ -114,8 +151,15 @@ export class ClaseFormModal implements OnInit {
   readonly nivelesEvaluacion = NIVELES_EVALUACION;
   readonly nivelLabel = NIVEL_LABEL;
 
-  // Solo se usa en modo 'asistencia', al marcar una clase como Completada
-  evaluacion = { nivel: NivelEvaluacion.EN_PROGRESO, observaciones: '' };
+  // Se muestra/guarda cuando la clase queda en estado Completada (modo 'asistencia' o 'editar', ver
+  // plantilla) — prellenado en ngOnInit con la evaluación existente si ya se había registrado una.
+  evaluacion = {
+    nivel: NivelEvaluacion.EN_PROGRESO,
+    observaciones: '',
+    logros: '',
+    porMejorar: '',
+    proximaClase: '',
+  };
 
   guardando = signal(false);
   error = signal<string | null>(null);
@@ -164,8 +208,21 @@ export class ClaseFormModal implements OnInit {
         notas: this.clase.notas ?? '',
         estado: this.clase.estado,
       };
+      // Ya tenía una evaluación (p. ej. se reabre para corregir el nivel): se precarga en vez de
+      // dejar los valores por defecto, que la pisarían sin querer al tocar "Guardar".
+      if (this.clase.evaluacion) {
+        this.evaluacion = {
+          nivel: this.clase.evaluacion.nivel,
+          observaciones: this.clase.evaluacion.observaciones ?? '',
+          logros: this.clase.evaluacion.logros ?? '',
+          porMejorar: this.clase.evaluacion.porMejorar ?? '',
+          proximaClase: this.clase.evaluacion.proximaClase ?? '',
+        };
+      }
     } else {
-      const { fecha, hora } = this.horaInicioSugerida ? slotDesde(this.horaInicioSugerida) : proximoSlotDisponible();
+      const { fecha, hora } = this.horaInicioSugerida
+        ? slotDesde(this.horaInicioSugerida)
+        : proximoSlotDisponible();
       this.formData = {
         ...this.formVacio(),
         alumnoId: this.alumnoFijo?.id ?? '',
@@ -177,27 +234,51 @@ export class ClaseFormModal implements OnInit {
     this.actualizarSlotsLibres();
   }
 
-  // Bloques seleccionables en el <select>. Si la clase que se está editando tiene un horario
-  // "legado" (de antes de que existieran los bloques fijos, ej. 8am) se agrega como opción extra
-  // para no perder el valor actual — no se ofrece para clases nuevas. Los que ya están ocupados
-  // por el alumno/instructor/vehículo elegidos (ver actualizarSlotsLibres) se excluyen, salvo el
-  // que ya está seleccionado (para no hacerlo desaparecer solo por haber cambiado otro campo).
+  // Horas seleccionables en el <select>. Si la clase que se está editando tiene un horario
+  // "legado" (de antes de las reglas actuales de horario laboral, ej. 8:30am o antes de las 6am)
+  // se agrega como opción extra para no perder el valor actual — no se ofrece para clases nuevas,
+  // y como bloquesLibres solo conoce las horas en punto de HORAS_INICIO_VALIDAS, el legado se
+  // mantiene siempre (nunca podría salir "libre"). Las horas válidas, en cambio, se filtran
+  // estrictamente por disponibilidad real: una ya ocupada por el alumno/instructor/vehículo
+  // elegidos no debe quedar seleccionable — salvo que sea el horario que la clase ya tenía sin
+  // moverlo (ver esHorarioActualSinMover): bloquesLibres también descarta las horas que ya pasaron
+  // (para no ofrecerlas al crear una clase nueva), y una clase ya pasada debe seguir editable
+  // mientras no se la reprograme, igual que el backend (rechazarSiEsPasado se salta si no se mueve).
   get opcionesSlot(): OpcionSlot[] {
     const base = HORAS_INICIO_VALIDAS.map((valor) => ({ valor, etiqueta: etiquetaSlot(valor) }));
     const actual = this.formData.horaInicio;
-    const conLegado =
-      actual === '' || HORAS_INICIO_VALIDAS.includes(actual)
-        ? base
-        : [...base, { valor: actual, etiqueta: `${etiquetaSlot(actual)} (horario anterior)` }].sort((a, b) => a.valor - b.valor);
+    const esLegado = actual !== '' && !HORAS_INICIO_VALIDAS.includes(actual);
+    const conLegado = esLegado
+      ? [...base, { valor: actual, etiqueta: `${etiquetaSlot(actual)} (horario anterior)` }].sort(
+          (a, b) => a.valor - b.valor,
+        )
+      : base;
 
     const libres = this.slotsLibres();
     if (libres === null) return conLegado;
-    return conLegado.filter((o) => libres.has(o.valor) || o.valor === actual);
+    const mantenerActual = esLegado || this.esHorarioActualSinMover();
+    return conLegado.filter((o) => (mantenerActual && o.valor === actual) || libres.has(o.valor));
+  }
+
+  // true si formData.fecha/horaInicio siguen siendo exactamente el horario que la clase ya tenía
+  // (sin importar si alumno/instructor/vehículo cambiaron) — ver seEstaMoviendoElHorario, misma
+  // comparación que usa guardar() para no bloquear el "ya pasó" cuando no se reprograma.
+  private esHorarioActualSinMover(): boolean {
+    if (!this.clase || !this.formData.fecha || this.formData.horaInicio === '') return false;
+    const { horaInicio } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
+    return horaInicio.getTime() === new Date(this.clase.horaInicio).getTime();
   }
 
   // Se llama al abrir el formulario y cada vez que cambian fecha/alumno/instructor/vehículo (ver
-  // (ngModelChange) en la plantilla) — vuelve a consultar cuáles de los 5 bloques siguen libres.
+  // (ngModelChange) en la plantilla) — vuelve a consultar cuáles horas siguen libres.
   onFiltroSlotCambiado() {
+    if (this.modo === 'crear' && this.formData.alumnoId !== this.ultimoAlumno) {
+      this.ultimoAlumno = this.formData.alumnoId;
+      this.inscripcionId = '';
+      if (this.ultimoAlumno)
+        this.cargaInscripciones.cargar(this.inscripcionesService.listar(this.ultimoAlumno));
+      else this.cargaInscripciones.fallar('Selecciona un alumno');
+    }
     this.actualizarSlotsLibres();
   }
 
@@ -220,11 +301,25 @@ export class ClaseFormModal implements OnInit {
       )
       .subscribe({
         next: (bloques) => {
-          this.slotsLibres.set(new Set(bloques));
+          const libres = new Set(bloques);
+          this.slotsLibres.set(libres);
           this.cargandoSlots.set(false);
+
+          // El bloque que tenía elegido dejó de estar libre (p. ej. se cambió a un instructor que
+          // ya tiene clase ahí): se limpia en vez de dejarlo seleccionado pero oculto del <select>,
+          // que confundiría al mostrar "Selecciona un horario" con un valor inválido por debajo.
+          // Excepto si es el horario que la clase ya tenía sin moverlo (ver esHorarioActualSinMover):
+          // bloquesLibres descarta las horas ya pasadas, y no por eso una clase pasada deja de ser
+          // editable — si no, jamás se podría reabrir/corregir una clase ya dictada.
+          const actual = this.formData.horaInicio;
+          const esLegado = actual !== '' && !HORAS_INICIO_VALIDAS.includes(actual);
+          const mantenerActual = esLegado || this.esHorarioActualSinMover();
+          if (actual !== '' && !mantenerActual && !libres.has(actual)) {
+            this.formData.horaInicio = '';
+          }
         },
-        // Si falla la consulta no se bloquea el formulario: se muestran los 5 bloques y el
-        // backend igual valida al guardar (ver validarSinTraslape).
+        // Si falla la consulta no se bloquea el formulario: se muestran todas las horas válidas y
+        // el backend igual valida al guardar (ver validarSinTraslape).
         error: () => {
           this.slotsLibres.set(null);
           this.cargandoSlots.set(false);
@@ -233,26 +328,21 @@ export class ClaseFormModal implements OnInit {
   }
 
   guardar() {
+    if (this.guardando()) return;
     this.error.set(null);
 
     if (this.modo === 'asistencia' && this.clase) {
-      const claseId = this.clase.id;
       this.guardando.set(true);
-      this.horariosService.actualizar(claseId, { estado: this.formData.estado, notas: this.formData.notas }).subscribe({
-        next: (clase) => {
-          // La evaluación solo tiene sentido si la clase efectivamente se dictó
-          if (this.formData.estado === EstadoClase.COMPLETADA) {
-            this.evaluacionesService.guardar({ claseId, ...this.evaluacion }).subscribe({
-              next: () => this.exito(clase),
-              // La clase ya se guardó bien; que falle solo la evaluación no debe verse como error total
-              error: () => this.exito(clase),
-            });
-          } else {
-            this.exito(clase);
-          }
-        },
-        error: (err: HttpErrorResponse) => this.fallo(err),
-      });
+      this.horariosService
+        .actualizar(this.clase.id, {
+          estado: this.formData.estado,
+          notas: this.formData.notas,
+          evaluacion: this.formData.estado === EstadoClase.COMPLETADA ? this.evaluacion : undefined,
+        })
+        .subscribe({
+          next: (clase) => this.exito(clase),
+          error: (err: HttpErrorResponse) => this.fallo(err),
+        });
       return;
     }
 
@@ -260,7 +350,10 @@ export class ClaseFormModal implements OnInit {
       this.error.set('Selecciona la fecha y el horario de la clase.');
       return;
     }
-    const { horaInicio, horaFin } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
+    const { horaInicio, horaFin } = this.construirRango(
+      this.formData.fecha,
+      this.formData.horaInicio,
+    );
     if (horaInicio < new Date() && this.seEstaMoviendoElHorario(horaInicio, horaFin)) {
       this.error.set('No se pueden programar clases en una fecha u hora que ya pasó.');
       return;
@@ -270,7 +363,19 @@ export class ClaseFormModal implements OnInit {
       return;
     }
 
+    if (this.modo === 'crear' && !this.inscripcionId) {
+      this.error.set('Selecciona el plan contratado para esta clase.');
+      return;
+    }
     const payload = {
+      ...(this.modo === 'crear'
+        ? {
+            academiaId:
+              this.alumnoFijo?.academiaId ??
+              this.alumnos().find((a) => a.id === this.formData.alumnoId)?.academiaId,
+          }
+        : {}),
+      inscripcionId: this.inscripcionId || undefined,
       alumnoId: this.formData.alumnoId,
       instructorId: this.formData.instructorId,
       vehiculoId: this.formData.vehiculoId || undefined,
@@ -283,10 +388,16 @@ export class ClaseFormModal implements OnInit {
     this.guardando.set(true);
 
     if (this.modo === 'crear') {
-      this.horariosService.crear(payload).subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
+      this.horariosService
+        .crear(payload)
+        .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     } else {
       this.horariosService
-        .actualizar(this.clase!.id, { ...payload, estado: this.formData.estado })
+        .actualizar(this.clase!.id, {
+          ...payload,
+          estado: this.formData.estado,
+          evaluacion: this.formData.estado === EstadoClase.COMPLETADA ? this.evaluacion : undefined,
+        })
         .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     }
   }
@@ -303,7 +414,10 @@ export class ClaseFormModal implements OnInit {
   // ver nota en minFecha: no se debe bloquear guardar una clase ya pasada si no se la mueve.
   private seEstaMoviendoElHorario(horaInicio: Date, horaFin: Date): boolean {
     if (!this.clase) return true;
-    return horaInicio.getTime() !== new Date(this.clase.horaInicio).getTime() || horaFin.getTime() !== new Date(this.clase.horaFin).getTime();
+    return (
+      horaInicio.getTime() !== new Date(this.clase.horaInicio).getTime() ||
+      horaFin.getTime() !== new Date(this.clase.horaFin).getTime()
+    );
   }
 
   cancelarClase() {

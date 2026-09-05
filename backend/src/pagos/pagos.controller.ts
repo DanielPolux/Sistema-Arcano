@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -7,6 +17,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../common/jwt-payload.interface';
 import { PagosService } from './pagos.service';
 import { CreatePagoDto } from './dto/create-pago.dto';
+import { fechaPago } from './fecha-pago';
+import { BadRequestException } from '@nestjs/common';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
@@ -32,23 +44,39 @@ export class PagosController {
     @Query('hasta') hasta?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
-    const academiaId = user.rol === Rol.SUPER_ADMIN ? (academiaIdQuery ?? null) : user.academiaId;
+    const academiaId =
+      user.rol === Rol.SUPER_ADMIN
+        ? (academiaIdQuery ?? null)
+        : user.academiaId;
+    const inicio = desde ? fechaPago(desde) : undefined;
+    const fin = hasta ? fechaPago(hasta) : undefined;
+    if (inicio && fin && inicio > fin)
+      throw new BadRequestException('Desde debe ser anterior o igual a Hasta');
     return this.service.findAll(academiaId, {
       alumnoId,
       inscripcionId,
       formaPagoId,
-      desde: desde ? new Date(desde) : undefined,
-      hasta: hasta ? new Date(hasta) : undefined,
+      desde: inicio,
+      hasta: fin,
     });
   }
 
   @Get('inscripcion/:inscripcionId')
-  resumenPorInscripcion(@Param('inscripcionId') inscripcionId: string, @CurrentUser() user: JwtPayload) {
-    return this.service.resumenPorInscripcion(inscripcionId, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+  resumenPorInscripcion(
+    @Param('inscripcionId') inscripcionId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.service.resumenPorInscripcion(
+      inscripcionId,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 
   @Delete(':id')
   anular(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.anular(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.anular(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 }

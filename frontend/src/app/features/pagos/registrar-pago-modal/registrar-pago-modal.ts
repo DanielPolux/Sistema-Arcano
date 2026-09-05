@@ -50,14 +50,16 @@ export class RegistrarPagoModal implements OnInit {
   ngOnInit() {
     // Prellena con el saldo pendiente — lo más común es que se pague todo lo que falta.
     this.monto = this.saldoPendiente && this.saldoPendiente > 0 ? this.saldoPendiente : 0;
-    this.catalogosService.listarFormasPago().subscribe((data) => this.formasPago.set(data.filter((f) => f.activo)));
+    this.catalogosService.listarFormasPago().subscribe({ next: data => this.formasPago.set(data.filter(f => f.activo)), error: () => this.error.set('No se pudieron cargar las formas de pago. Cierra y vuelve a abrir el formulario.') });
   }
 
   cerrar() {
-    this.cerrado.emit();
+    if (!this.guardando()) this.cerrado.emit();
   }
 
   guardar() {
+    if (this.guardando()) return;
+    if (this.saldoPendiente !== null && this.monto > this.saldoPendiente) { this.error.set('El monto supera el saldo pendiente.'); return; }
     if (this.monto <= 0) {
       this.error.set('El monto debe ser mayor a 0.');
       return;
@@ -90,3 +92,4 @@ export class RegistrarPagoModal implements OnInit {
       });
   }
 }
+

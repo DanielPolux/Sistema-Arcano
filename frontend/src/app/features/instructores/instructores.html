@@ -8,31 +8,53 @@
       <line x1="17.7" y1="15.5" x2="13.5" y2="13.2" />
     </svg>
     @if (puedeGestionar()) {
-      <button actions (click)="mostrarForm() ? cancelar() : abrirNuevo()">
+      <button
+        [disabled]="operacion.pendiente()"
+        actions
+        (click)="mostrarForm() ? cancelar() : abrirNuevo()"
+      >
         {{ mostrarForm() ? 'Cancelar' : '+ Nuevo instructor' }}
       </button>
     }
   </app-page-header>
+  @if (operacion.error()) {
+    <p class="config-error" role="alert">{{ operacion.error() }}</p>
+  }
+  @if (operacion.pendiente()) {
+    <p role="status">Guardando cambios…</p>
+  }
 
   @if (mostrarForm()) {
     <form class="form-card" (ngSubmit)="guardar()">
       <label>
         Nombre
-        <input name="nombre" [(ngModel)]="form.nombre" required />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="nombre"
+          [(ngModel)]="form.nombre"
+          required
+        />
       </label>
       <label>
         Teléfono
-        <input name="telefono" [(ngModel)]="form.telefono" />
+        <input [disabled]="operacion.pendiente()" name="telefono" [(ngModel)]="form.telefono" />
       </label>
       <label>
         Correo
-        <input name="email" type="email" [(ngModel)]="form.email" />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="email"
+          type="email"
+          [(ngModel)]="form.email"
+        />
       </label>
       <label>
         Licencia
-        <input name="licencia" [(ngModel)]="form.licencia" />
+        <input [disabled]="operacion.pendiente()" name="licencia" [(ngModel)]="form.licencia" />
       </label>
-      <button type="submit">{{ editandoId() ? 'Guardar cambios' : 'Guardar' }}</button>
+      <button [disabled]="operacion.pendiente()" type="submit">
+        {{ editandoId() ? 'Guardar cambios' : 'Guardar' }}
+      </button>
     </form>
   }
 
@@ -41,17 +63,34 @@
       <p class="acceso-titulo">Crear acceso al sistema para «{{ instructor.nombre }}»</p>
       <label>
         Correo de acceso
-        <input name="accesoEmail" type="email" [(ngModel)]="accesoForm.email" required />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="accesoEmail"
+          type="email"
+          [(ngModel)]="accesoForm.email"
+          required
+        />
       </label>
       <label>
         Contraseña
-        <input name="accesoPassword" type="password" minlength="6" [(ngModel)]="accesoForm.password" required />
+        <input
+          [disabled]="operacion.pendiente()"
+          name="accesoPassword"
+          type="password"
+          minlength="6"
+          [(ngModel)]="accesoForm.password"
+          required
+        />
       </label>
-      <button type="submit">Crear acceso</button>
-      <button type="button" class="secundario" (click)="cancelarAcceso()">Cancelar</button>
-      @if (errorAcceso()) {
-        <p class="error">{{ errorAcceso() }}</p>
-      }
+      <button [disabled]="operacion.pendiente()" type="submit">Crear acceso</button>
+      <button
+        [disabled]="operacion.pendiente()"
+        type="button"
+        class="secundario"
+        (click)="cancelarAcceso()"
+      >
+        Cancelar
+      </button>
     </form>
   }
 
@@ -77,25 +116,50 @@
           <td>{{ i.email || '—' }}</td>
           <td>{{ i.licencia || '—' }}</td>
           <td>
-            <span class="badge" [class.badge-inactivo]="!i.activo">{{ i.activo ? 'Activo' : 'Inactivo' }}</span>
+            <span class="badge" [class.badge-inactivo]="!i.activo">{{
+              i.activo ? 'Activo' : 'Inactivo'
+            }}</span>
           </td>
           <td>
             @if (i.usuario) {
-              <span class="badge">{{ i.usuario.email }}</span>
+              <span class="badge" [class.badge-inactivo]="!i.activo || !i.usuario.activo"
+                >{{ i.usuario.email
+                }}{{ !i.activo || !i.usuario.activo ? ' (sin acceso)' : '' }}</span
+              >
             } @else {
               <span class="badge badge-inactivo">Sin acceso</span>
             }
           </td>
           @if (puedeGestionar()) {
             <td class="acciones">
-              <button type="button" (click)="abrirEdicion(i)">Editar</button>
-              <button type="button" class="secundario" (click)="alternarActivo(i)">
+              <button [disabled]="operacion.pendiente()" type="button" (click)="abrirEdicion(i)">
+                Editar
+              </button>
+              <button
+                [disabled]="operacion.pendiente()"
+                type="button"
+                class="secundario"
+                (click)="alternarActivo(i)"
+              >
                 {{ i.activo ? 'Desactivar' : 'Reactivar' }}
               </button>
               @if (i.usuario) {
-                <button type="button" class="secundario" (click)="quitarAcceso(i)">Quitar acceso</button>
+                <button
+                  [disabled]="operacion.pendiente()"
+                  type="button"
+                  class="secundario"
+                  (click)="quitarAcceso(i)"
+                >
+                  Quitar acceso
+                </button>
               } @else {
-                <button type="button" (click)="abrirAcceso(i)">Crear acceso</button>
+                <button
+                  [disabled]="operacion.pendiente() || !i.activo"
+                  type="button"
+                  (click)="abrirAcceso(i)"
+                >
+                  Crear acceso
+                </button>
               }
             </td>
           }

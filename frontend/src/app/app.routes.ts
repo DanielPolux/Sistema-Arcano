@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./shared/layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
     children: [
+      {
+        path: 'academias',
+        loadComponent: () => import('./features/academias/academias').then(m => m.Academias),
+        canActivate: [roleGuard([Rol.SUPER_ADMIN])],
+      },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',

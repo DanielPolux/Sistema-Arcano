@@ -8,6 +8,7 @@ export interface Pago {
   anulado: boolean;
   formaPago: { id: string; nombre: string };
   inscripcion: {
+    nombrePlan?: string;
     id: string;
     monto: string;
     alumno: { id: string; nombre: string };

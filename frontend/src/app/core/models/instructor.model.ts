@@ -19,9 +19,9 @@ export interface Instructor {
 
 export interface CreateInstructor {
   nombre: string;
-  telefono?: string;
-  email?: string;
-  licencia?: string;
+  telefono?: string | null;
+  email?: string | null;
+  licencia?: string | null;
 }
 
 export interface CrearUsuarioInstructor {

@@ -17,7 +17,7 @@ export class InscripcionesService {
     return this.http.post<Inscripcion>(this.base, dto);
   }
 
-  actualizar(id: string, dto: Partial<CreateInscripcion>) {
+  actualizar(id: string, dto: Partial<CreateInscripcion> & { estado?: Inscripcion['estado'] }) {
     return this.http.patch<Inscripcion>(`${this.base}/${id}`, dto);
   }
 

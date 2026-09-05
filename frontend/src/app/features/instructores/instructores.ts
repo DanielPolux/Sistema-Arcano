@@ -1,6 +1,7 @@
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
+
 import { InstructoresService } from '../../core/services/instructores.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Instructor } from '../../core/models/instructor.model';
@@ -19,7 +20,12 @@ function instructorVacio(): InstructorForm {
 }
 
 function instructorAFormulario(i: Instructor): InstructorForm {
-  return { nombre: i.nombre, telefono: i.telefono ?? '', email: i.email ?? '', licencia: i.licencia ?? '' };
+  return {
+    nombre: i.nombre,
+    telefono: i.telefono ?? '',
+    email: i.email ?? '',
+    licencia: i.licencia ?? '',
+  };
 }
 
 interface AccesoForm {
@@ -38,6 +44,7 @@ function accesoVacio(): AccesoForm {
   styleUrl: './instructores.scss',
 })
 export class Instructores implements OnInit {
+  readonly operacion = new OperacionConfiguracion();
   instructores = signal<Instructor[]>([]);
   mostrarForm = signal(false);
   editandoId = signal<string | null>(null);
@@ -47,7 +54,6 @@ export class Instructores implements OnInit {
   // Instructor para el que se está creando un acceso (usuario/contraseña), o null si el diálogo está cerrado.
   creandoAccesoPara = signal<Instructor | null>(null);
   accesoForm: AccesoForm = accesoVacio();
-  errorAcceso = signal<string | null>(null);
 
   constructor(
     private service: InstructoresService,
@@ -66,7 +72,12 @@ export class Instructores implements OnInit {
   }
 
   cargar() {
-    this.service.listar().subscribe((data) => this.instructores.set(data));
+    this.service
+      .listar()
+      .subscribe({
+        next: (data) => this.instructores.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   abrirNuevo() {
@@ -91,7 +102,7 @@ export class Instructores implements OnInit {
     const id = this.editandoId();
     const peticion = id ? this.service.actualizar(id, this.form) : this.service.crear(this.form);
 
-    peticion.subscribe(() => {
+    this.operacion.ejecutar(peticion, () => {
       this.mostrarForm.set(false);
       this.cargar();
     });
@@ -99,16 +110,18 @@ export class Instructores implements OnInit {
 
   alternarActivo(i: Instructor) {
     const confirmado = i.activo
-      ? confirm(`¿Desactivar a "${i.nombre}"? Ya no aparecerá disponible para asignarlo a nuevas clases.`)
+      ? confirm(
+          `¿Desactivar a "${i.nombre}"? Ya no aparecerá disponible para asignarlo a nuevas clases.`,
+        )
       : true;
     if (!confirmado) return;
 
     const peticion = i.activo ? this.service.desactivar(i.id) : this.service.reactivar(i.id);
-    peticion.subscribe(() => this.cargar());
+    this.operacion.ejecutar(peticion, () => this.cargar());
   }
 
   abrirAcceso(i: Instructor) {
-    this.errorAcceso.set(null);
+    this.operacion.error.set(null);
     this.accesoForm = accesoVacio();
     this.creandoAccesoPara.set(i);
   }
@@ -121,20 +134,20 @@ export class Instructores implements OnInit {
     const instructor = this.creandoAccesoPara();
     if (!instructor || !this.accesoForm.email.trim() || !this.accesoForm.password.trim()) return;
 
-    this.errorAcceso.set(null);
-    this.service.crearUsuario(instructor.id, this.accesoForm).subscribe({
-      next: () => {
-        this.creandoAccesoPara.set(null);
-        this.cargar();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.errorAcceso.set(err.error?.message ?? 'No se pudo crear el acceso.');
-      },
+    this.operacion.error.set(null);
+    this.operacion.ejecutar(this.service.crearUsuario(instructor.id, this.accesoForm), () => {
+      this.creandoAccesoPara.set(null);
+      this.cargar();
     });
   }
 
   quitarAcceso(i: Instructor) {
-    if (!confirm(`¿Quitar el acceso de "${i.nombre}"? Su cuenta no se borra, solo deja de estar vinculada.`)) return;
-    this.service.desvincularUsuario(i.id).subscribe(() => this.cargar());
+    if (
+      !confirm(
+        `¿Quitar el acceso de "${i.nombre}"? Su cuenta se desactivará y sus sesiones dejarán de funcionar.`,
+      )
+    )
+      return;
+    this.operacion.ejecutar(this.service.desvincularUsuario(i.id), () => this.cargar());
   }
 }

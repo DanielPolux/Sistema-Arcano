@@ -1,7 +1,16 @@
 <div class="login-page">
+  <section class="login-intro" aria-label="Academia Arcano">
+    <span class="eyebrow">Arcano · Gestión académica</span>
+    <h1>Tu academia.<br />Todo en un solo lugar.</h1>
+    <p>
+      Organiza las clases, acompaña a tus alumnos y administra la operación diaria de la academia.
+    </p>
+    <p class="intro-pie">Academia de Conductores Arcano</p>
+  </section>
   <form class="login-card" (ngSubmit)="submit()">
     <img class="logo" src="/assets/logo-arcano.jpg" alt="Arcano — Academia de Conductores" />
-    <p class="subtitulo">Sistema de Gestión Académica</p>
+    <h2>Bienvenido a Arcano</h2>
+    <p class="subtitulo">Ingresa tus credenciales para continuar.</p>
 
     <label>
       Correo
@@ -10,15 +19,21 @@
 
     <label>
       Contraseña
-      <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" />
+      <input
+        type="password"
+        name="password"
+        [(ngModel)]="password"
+        required
+        autocomplete="current-password"
+      />
     </label>
 
     @if (error()) {
-      <p class="error">{{ error() }}</p>
+      <p class="error" role="alert">{{ error() }}</p>
     }
 
     <button type="submit" [disabled]="cargando()">
-      {{ cargando() ? 'Entrando...' : 'Entrar' }}
+      {{ cargando() ? 'Entrando...' : 'Iniciar sesión' }}
     </button>
 
     <p class="eslogan">Una enseñanza diferente para gente exigente</p>

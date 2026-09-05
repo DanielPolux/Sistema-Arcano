@@ -5,6 +5,10 @@ export class AgendarRapidoDto {
   @IsString()
   alumnoId: string;
 
+  @IsOptional()
+  @IsString()
+  inscripcionId?: string;
+
   @IsDateString()
   horaInicio: string;
 

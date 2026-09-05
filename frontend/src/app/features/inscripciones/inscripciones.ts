@@ -1,6 +1,10 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
+import { CargaLista } from '../../shared/utils/carga-lista';
+import { map } from 'rxjs';
+import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { InscripcionesService } from '../../core/services/inscripciones.service';
 import { AlumnosService } from '../../core/services/alumnos.service';
@@ -49,15 +53,24 @@ function formVacio(): NuevaInscripcionForm {
   templateUrl: './inscripciones.html',
   styleUrl: './inscripciones.scss',
 })
-export class Inscripciones implements OnInit {
+export class Inscripciones implements OnInit, OnDestroy {
+  readonly operacionEstado = new OperacionConfiguracion();
+  cambiarEstado(i: Inscripcion, estado: Inscripcion['estado']) {
+    this.operacionEstado.ejecutar(this.service.actualizar(i.id, { estado }), () => this.cargar());
+  }
   readonly estadosPago = Object.values(EstadoPago);
   readonly estadoPagoLabel = ESTADO_PAGO_LABEL;
 
-  inscripciones = signal<Inscripcion[]>([]);
-  alumnos = signal<Alumno[]>([]);
-  planes = signal<Plan[]>([]);
-  categorias = signal<CategoriaLicencia[]>([]);
-  formasPago = signal<FormaPago[]>([]);
+  readonly cargaInscripciones = new CargaLista<Inscripcion>();
+  inscripciones = this.cargaInscripciones.datos;
+  readonly cargaAlumnos = new CargaLista<Alumno>();
+  alumnos = this.cargaAlumnos.datos;
+  readonly cargaPlanes = new CargaLista<Plan>();
+  planes = this.cargaPlanes.datos;
+  readonly cargaCategorias = new CargaLista<CategoriaLicencia>();
+  categorias = this.cargaCategorias.datos;
+  readonly cargaFormasPago = new CargaLista<FormaPago>();
+  formasPago = this.cargaFormasPago.datos;
 
   mostrarForm = signal(false);
   guardando = signal(false);
@@ -69,26 +82,46 @@ export class Inscripciones implements OnInit {
   nuevo: NuevaInscripcionForm = formVacio();
 
   constructor(
+    private route: ActivatedRoute,
     private service: InscripcionesService,
     private alumnosService: AlumnosService,
     private planesService: PlanesService,
     private catalogosService: CatalogosService,
   ) {}
 
+  ngOnDestroy() {
+    this.cargaInscripciones.destruir();
+    this.cargaAlumnos.destruir();
+    this.cargaPlanes.destruir();
+    this.cargaCategorias.destruir();
+    this.cargaFormasPago.destruir();
+  }
+
   ngOnInit() {
     this.cargar();
-    this.alumnosService.listar().subscribe((data) => this.alumnos.set(data));
-    this.planesService.listar().subscribe((data) => this.planes.set(data));
-    this.catalogosService.listarCategorias().subscribe((data) => this.categorias.set(data.filter((c) => c.activo)));
-    this.catalogosService.listarFormasPago().subscribe((data) => this.formasPago.set(data.filter((f) => f.activo)));
+    this.cargaAlumnos.cargar(this.alumnosService.listar());
+    this.cargaPlanes.cargar(
+      this.planesService.listar().pipe(map((data) => data.filter((p) => p.activo))),
+    );
+    this.cargaCategorias.cargar(
+      this.catalogosService.listarCategorias().pipe(map((data) => data.filter((c) => c.activo))),
+    );
+    this.cargaFormasPago.cargar(
+      this.catalogosService.listarFormasPago().pipe(map((data) => data.filter((f) => f.activo))),
+    );
+
+    // Se llega acá con ?alumnoId=... desde el modal "Alumno inactivo" de la ficha del alumno
+    // (ver AlumnoDetalle.irAAgregarPlan) — abre el formulario directo con ese alumno ya elegido.
+    const alumnoId = this.route.snapshot.queryParamMap.get('alumnoId');
+    if (alumnoId) this.abrirForm(alumnoId);
   }
 
   cargar() {
-    this.service.listar().subscribe((data) => this.inscripciones.set(data));
+    this.cargaInscripciones.cargar(this.service.listar());
   }
 
-  abrirForm() {
-    this.nuevo = formVacio();
+  abrirForm(alumnoIdPreseleccionado?: string) {
+    this.nuevo = { ...formVacio(), alumnoId: alumnoIdPreseleccionado ?? '' };
     this.error.set(null);
     this.mostrarForm.set(true);
   }
@@ -100,6 +133,7 @@ export class Inscripciones implements OnInit {
   }
 
   crear() {
+    if (this.guardando()) return;
     if (!this.nuevo.alumnoId || !this.nuevo.planId) {
       this.error.set('Selecciona alumno y plan.');
       return;
@@ -115,6 +149,7 @@ export class Inscripciones implements OnInit {
     this.service
       .crear({
         alumnoId: this.nuevo.alumnoId,
+        academiaId: this.alumnos().find(a => a.id === this.nuevo.alumnoId)?.academiaId,
         planId: this.nuevo.planId,
         categoriaId: this.nuevo.categoriaId,
         fechaInicio: this.nuevo.fechaInicio,
@@ -136,7 +171,9 @@ export class Inscripciones implements OnInit {
   }
 
   formatoMonto(monto: string | number): string {
-    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(monto));
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(
+      Number(monto),
+    );
   }
 
   abrirPago(inscripcion: Inscripcion) {

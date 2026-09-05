@@ -3,7 +3,8 @@ import { Transform } from 'class-transformer';
 
 // Un <input> vacío en el frontend manda "", no ausente: sin este Transform,
 // @IsOptional() no lo detecta como "no enviado" y @IsEmail() lo rechaza.
-const vacioAUndefined = ({ value }: { value: unknown }) => (value === '' ? undefined : value);
+const vacioANull = ({ value }: { value: unknown }) =>
+  value === '' ? null : value;
 
 export class CreateInstructorDto {
   @IsString()
@@ -12,16 +13,16 @@ export class CreateInstructorDto {
 
   @IsOptional()
   @IsString()
-  telefono?: string;
+  telefono?: string | null;
 
   @IsOptional()
-  @Transform(vacioAUndefined)
+  @Transform(vacioANull)
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
-  licencia?: string;
+  licencia?: string | null;
 
   @IsOptional()
   @IsString()

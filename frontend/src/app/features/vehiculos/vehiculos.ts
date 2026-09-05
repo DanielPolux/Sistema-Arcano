@@ -1,3 +1,4 @@
+import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { VehiculosService } from '../../core/services/vehiculos.service';
@@ -37,6 +38,7 @@ function vehiculoAFormulario(v: Vehiculo): VehiculoForm {
   styleUrl: './vehiculos.scss',
 })
 export class Vehiculos implements OnInit {
+  readonly operacion = new OperacionConfiguracion();
   vehiculos = signal<Vehiculo[]>([]);
   instructores = signal<Instructor[]>([]);
   mostrarForm = signal(false);
@@ -59,11 +61,21 @@ export class Vehiculos implements OnInit {
 
   ngOnInit() {
     this.cargar();
-    this.instructoresService.listar().subscribe((data) => this.instructores.set(data.filter((i) => i.activo)));
+    this.instructoresService
+      .listar()
+      .subscribe({
+        next: (data) => this.instructores.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   cargar() {
-    this.service.listar().subscribe((data) => this.vehiculos.set(data));
+    this.service
+      .listar()
+      .subscribe({
+        next: (data) => this.vehiculos.set(data),
+        error: (err: unknown) => this.operacion.mostrarError(err),
+      });
   }
 
   marcaModelo(v: Vehiculo): string {
@@ -97,16 +109,16 @@ export class Vehiculos implements OnInit {
 
     const dto = {
       placa: this.form.placa,
-      marca: this.form.marca || undefined,
-      modelo: this.form.modelo || undefined,
-      transmision: this.form.transmision || undefined,
+      marca: this.form.marca || null,
+      modelo: this.form.modelo || null,
+      transmision: this.form.transmision || null,
       instructorId: this.form.instructorId || null,
     };
 
     const id = this.editandoId();
     const peticion = id ? this.service.actualizar(id, dto) : this.service.crear(dto);
 
-    peticion.subscribe(() => {
+    this.operacion.ejecutar(peticion, () => {
       this.mostrarForm.set(false);
       this.cargar();
     });
@@ -114,11 +126,13 @@ export class Vehiculos implements OnInit {
 
   alternarActivo(v: Vehiculo) {
     const confirmado = v.activo
-      ? confirm(`¿Desactivar el vehículo "${v.placa}"? Ya no aparecerá disponible para asignarlo a nuevas clases.`)
+      ? confirm(
+          `¿Desactivar el vehículo "${v.placa}"? Ya no aparecerá disponible para asignarlo a nuevas clases.`,
+        )
       : true;
     if (!confirmado) return;
 
     const peticion = v.activo ? this.service.desactivar(v.id) : this.service.reactivar(v.id);
-    peticion.subscribe(() => this.cargar());
+    this.operacion.ejecutar(peticion, () => this.cargar());
   }
 }

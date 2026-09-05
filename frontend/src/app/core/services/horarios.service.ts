@@ -1,3 +1,4 @@
+import { CreateEvaluacion } from '../models/evaluacion.model';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
@@ -25,7 +26,7 @@ export class HorariosService {
     return this.http.post<Clase>(this.base, dto);
   }
 
-  actualizar(id: string, dto: Partial<CreateClase> & { estado?: string }) {
+  actualizar(id: string, dto: Partial<CreateClase> & { estado?: string; evaluacion?: Omit<CreateEvaluacion, 'claseId'> }) {
     return this.http.patch<Clase>(`${this.base}/${id}`, dto);
   }
 
@@ -46,9 +47,10 @@ export class HorariosService {
   }
 
   /**
-   * De los 5 bloques fijos, cuáles siguen libres ese día para el alumno/instructor/vehículo ya
-   * elegidos en el formulario — alimenta el <select> de horario de ClaseFormModal.
-   * `excluirClaseId` se manda al editar, para que la clase no choque consigo misma.
+   * De las horas de inicio válidas (6am-8pm, sin cruzar el refrigerio de 1-2pm), cuáles siguen
+   * libres ese día para el alumno/instructor/vehículo ya elegidos en el formulario — alimenta el
+   * <select> de horario de ClaseFormModal. `excluirClaseId` se manda al editar, para que la clase
+   * no choque consigo misma.
    */
   bloquesLibres(
     fecha: Date,
@@ -63,3 +65,4 @@ export class HorariosService {
     return this.http.get<number[]>(`${this.base}/bloques-libres`, { params });
   }
 }
+

@@ -64,12 +64,14 @@
   }
 
   input,
-  select {
+  select,
+  textarea {
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     font-family: inherit;
     font-size: 0.88rem;
+    resize: vertical;
   }
 
   .categorias {
@@ -135,6 +137,93 @@
   }
 }
 
+.confirm-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  width: 400px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--color-text-muted);
+  }
+
+  .acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+
+    button {
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .guardar {
+      background: var(--color-accent);
+      color: var(--color-primary);
+      border: none;
+
+      &:hover {
+        background: var(--color-accent-hover);
+      }
+    }
+  }
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.filtro-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  min-width: 180px;
+
+  input,
+  select {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 0.88rem;
+  }
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #d7f5df;
+  color: #1c7a3c;
+
+  &.badge-inactivo {
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+  }
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -165,5 +254,23 @@ table {
     color: var(--color-text-muted);
     font-weight: 600;
     background: var(--color-bg);
+  }
+
+  .acciones {
+    display: flex;
+    justify-content: flex-end;
+
+    button {
+      padding: 0.3rem 0.6rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-size: 0.78rem;
+      font-weight: 600;
+
+      &:hover {
+        background: var(--color-border);
+      }
+    }
   }
 }

@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVehiculoDto } from './dto/create-vehiculo.dto';
 import { UpdateVehiculoDto } from './dto/update-vehiculo.dto';
@@ -7,9 +12,31 @@ import { UpdateVehiculoDto } from './dto/update-vehiculo.dto';
 export class VehiculosService {
   constructor(private prisma: PrismaService) {}
 
-  create(dto: CreateVehiculoDto) {
+  private async validarInstructor(
+    instructorId: string | null | undefined,
+    academiaId: string,
+  ) {
+    if (!instructorId) return;
+    const instructor = await this.prisma.instructor.findUnique({
+      where: { id: instructorId },
+    });
+    if (
+      !instructor ||
+      instructor.academiaId !== academiaId ||
+      !instructor.activo
+    ) {
+      throw new BadRequestException(
+        'Selecciona un instructor activo de esta academia',
+      );
+    }
+  }
+
+  async create(dto: CreateVehiculoDto) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
-    return this.prisma.vehiculo.create({ data: { ...dto, academiaId: dto.academiaId } });
+    await this.validarInstructor(dto.instructorId, dto.academiaId);
+    return this.prisma.vehiculo.create({
+      data: { ...dto, academiaId: dto.academiaId },
+    });
   }
 
   findAll(academiaId: string | null) {
@@ -33,12 +60,21 @@ export class VehiculosService {
   }
 
   async update(id: string, academiaId: string | null, dto: UpdateVehiculoDto) {
-    await this.findOne(id, academiaId);
+    const actual = await this.findOne(id, academiaId);
+    if (
+      dto.instructorId !== undefined &&
+      dto.instructorId !== actual.instructorId
+    ) {
+      await this.validarInstructor(dto.instructorId, actual.academiaId);
+    }
     return this.prisma.vehiculo.update({ where: { id }, data: dto });
   }
 
   async remove(id: string, academiaId: string | null) {
     await this.findOne(id, academiaId);
-    return this.prisma.vehiculo.update({ where: { id }, data: { activo: false } });
+    return this.prisma.vehiculo.update({
+      where: { id },
+      data: { activo: false },
+    });
   }
 }

@@ -4,10 +4,11 @@
   @if (alumno(); as a) {
     <header>
       <h1>{{ a.nombre }}</h1>
+      <button type="button" (click)="irAAgregarPlan()">Contratar otro plan</button>
       <button
         [disabled]="!puedeAgendar()"
         [title]="
-          !inscripcionActiva()
+          !inscripcionesActivas().length
             ? 'El alumno no tiene un plan contratado vigente'
             : !puedeAgendar()
               ? 'El alumno no tiene suficientes horas disponibles en su plan'
@@ -19,10 +20,15 @@
       </button>
     </header>
 
-    @if (inscripcionActiva() && !puedeAgendar()) {
-      <p class="aviso">Sin horas disponibles en el plan contratado — no se puede agendar una clase nueva.</p>
-    } @else if (!inscripcionActiva()) {
-      <p class="aviso">Este alumno no tiene un plan contratado vigente — registra una inscripción para poder agendarle clases.</p>
+    @if (inscripcionesActivas().length && !puedeAgendar()) {
+      <p class="aviso">
+        Sin horas disponibles en el plan contratado — no se puede agendar una clase nueva.
+      </p>
+    } @else if (!inscripcionesActivas().length) {
+      <p class="aviso">
+        Este alumno no tiene un plan contratado vigente — registra una inscripción para poder
+        agendarle clases.
+      </p>
     }
 
     <section class="tarjetas">
@@ -39,13 +45,24 @@
           <dd>{{ a.fechaNacimiento ? (a.fechaNacimiento | date: 'dd/MM/yyyy' : 'UTC') : '—' }}</dd>
           <dt>Dirección</dt>
           <dd>{{ a.direccion || '—' }}</dd>
+          <dt>Observaciones</dt>
+          <dd>{{ a.observaciones || '—' }}</dd>
         </dl>
       </div>
 
       <div class="tarjeta">
-        <h2>Plan contratado</h2>
-        @if (inscripcionActiva(); as i) {
+        <h2>Historial de planes</h2>
+        @if (operacionEstado.error()) {
+          <p role="alert">{{ operacionEstado.error() }}</p>
+        }
+        @for (i of inscripciones(); track i.id) {
           <dl>
+            <dt>Estado del plan</dt>
+            <dd>{{ i.estado }}</dd>
+            <dt>Inicio</dt>
+            <dd>{{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}</dd>
+            <dt>Horas realizadas</dt>
+            <dd>{{ i.horasRealizadas }} de {{ i.horasViaPublica + i.horasCircuito }}h</dd>
             <dt>Plan</dt>
             <dd>{{ i.plan.nombre }}</dd>
             <dt>Categoría</dt>
@@ -59,25 +76,77 @@
             <dt>Saldo pendiente</dt>
             <dd>{{ formatoMonto(i.saldoPendiente) }}</dd>
           </dl>
+          <button type="button" (click)="filtroInscripcion.set(i.id)">
+            Ver pagos y evaluaciones de este plan
+          </button>
+          @if (i.estado === 'ACTIVA') {
+            <button
+              type="button"
+              [disabled]="operacionEstado.pendiente()"
+              (click)="cambiarEstado(i, 'FINALIZADA')"
+            >
+              Finalizar plan
+            </button>
+            <button
+              type="button"
+              [disabled]="operacionEstado.pendiente()"
+              (click)="cambiarEstado(i, 'CANCELADA')"
+            >
+              Cancelar inscripción
+            </button>
+          }
+          <details>
+            <summary>Clases de este plan ({{ i.clases.length }})</summary>
+            @for (c of i.clases; track c.id) {
+              <p>
+                {{ c.horaInicio | date: 'dd/MM/yyyy HH:mm' }} · {{ c.estado }} ·
+                {{ c.instructor.nombre }} · {{ tipoPracticaLabel[c.tipoPractica] }}
+                @if (c.evaluacion) {
+                  · {{ c.evaluacion.nivel }} · {{ c.evaluacion.observaciones }}
+                }
+              </p>
+            } @empty {
+              <p>Sin clases registradas.</p>
+            }
+          </details>
+          @if (i.saldoPendiente > 0) {
+            <button type="button" class="registrar-pago" (click)="abrirFormPago(i)">
+              + Registrar pago
+            </button>
+          }
+        } @empty {
+          <p class="vacio">Sin planes contratados.</p>
+        }
+        @if (inscripcionesActivas().length) {
           <div class="horas-progreso">
             <div class="meter-track">
-              <div
-                class="meter-fill"
-                [style.width.%]="horasContratadas() ? (horasRealizadas() / horasContratadas()) * 100 : 0"
-              ></div>
+              <div class="meter-fill" [style.width.%]="progresoHoras()"></div>
             </div>
-            <p>{{ horasRealizadas() }} de {{ horasContratadas() }} horas realizadas</p>
+            <p>
+              {{ horasRealizadas() }} de {{ horasContratadas() }} horas realizadas entre todos los
+              planes activos
+            </p>
             <p class="disponibles-texto">{{ horasDisponibles() }} horas disponibles para agendar</p>
           </div>
-          @if (i.saldoPendiente > 0) {
-            <button type="button" class="registrar-pago" (click)="abrirFormPago()">+ Registrar pago</button>
-          }
-        } @else {
-          <p class="vacio">Sin inscripción activa.</p>
         }
       </div>
     </section>
 
+    @if (clasesSinInscripcion().length) {
+      <section class="tarjeta">
+        <h2>Clases anteriores sin inscripción asignada</h2>
+        <p>
+          Se conserva este historial por separado porque no se pudo identificar un único plan. No
+          descuenta horas de los planes nuevos.
+        </p>
+        @for (c of clasesSinInscripcion(); track c.id) {
+          <p>
+            {{ c.horaInicio | date: 'dd/MM/yyyy HH:mm' }} · {{ c.instructor.nombre }} ·
+            {{ c.estado }}
+          </p>
+        }
+      </section>
+    }
     <section class="tarjeta">
       <h2>Próximas clases</h2>
       <table>
@@ -106,6 +175,12 @@
 
     <section class="tarjeta">
       <h2>Historial de pagos</h2>
+      @if (filtroInscripcion()) {
+        <p>
+          Mostrando pagos y evaluaciones del plan seleccionado.
+          <button (click)="filtroInscripcion.set('')">Ver todos los planes</button>
+        </p>
+      }
       <table>
         <thead>
           <tr>
@@ -117,10 +192,10 @@
           </tr>
         </thead>
         <tbody>
-          @for (p of pagos(); track p.id) {
+          @for (p of pagosVisibles(); track p.id) {
             <tr [class.anulado]="p.anulado">
-              <td>{{ p.fecha | date: 'dd/MM/yyyy' }}</td>
-              <td>{{ p.inscripcion.plan.nombre }}</td>
+              <td>{{ p.fecha | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+              <td>{{ p.inscripcion.nombrePlan || p.inscripcion.plan.nombre }}</td>
               <td>{{ formatoMonto(p.monto) }}</td>
               <td>{{ p.formaPago.nombre }}</td>
               <td>
@@ -144,15 +219,17 @@
         <thead>
           <tr>
             <th>Fecha</th>
+            <th>Plan</th>
             <th>Práctica</th>
             <th>Nivel</th>
             <th>Observaciones</th>
           </tr>
         </thead>
         <tbody>
-          @for (e of evaluaciones(); track e.id) {
+          @for (e of evaluacionesVisibles(); track e.id) {
             <tr>
               <td>{{ e.clase.horaInicio | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ e.clase.inscripcion?.nombrePlan || 'Sin inscripción asignada' }}</td>
               <td>{{ tipoPracticaLabel[e.clase.tipoPractica] }}</td>
               <td>
                 <span class="estrellas" [title]="nivelLabel[e.nivel]">
@@ -161,11 +238,21 @@
                   }
                 </span>
               </td>
-              <td>{{ e.observaciones || '—' }}</td>
+              <td>
+                <details>
+                  <summary>Ver detalle</summary>
+                  <p><strong>Logros:</strong> {{ e.logros || 'Sin registro' }}</p>
+                  <p><strong>Por mejorar:</strong> {{ e.porMejorar || 'Sin registro' }}</p>
+                  <p><strong>Próxima clase:</strong> {{ e.proximaClase || 'Sin registro' }}</p>
+                  @if (e.observaciones) {
+                    <p><strong>Observaciones anteriores:</strong> {{ e.observaciones }}</p>
+                  }
+                </details>
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="4">Sin evaluaciones registradas todavía.</td>
+              <td colspan="5">Sin evaluaciones registradas todavía.</td>
             </tr>
           }
         </tbody>
@@ -173,20 +260,41 @@
     </section>
 
     @if (mostrarForm()) {
-      <app-clase-form-modal modo="crear" [alumnoFijo]="a" (guardado)="onFormGuardado()" (cerrado)="mostrarForm.set(false)" />
+      <app-clase-form-modal
+        modo="crear"
+        [alumnoFijo]="a"
+        (guardado)="onFormGuardado()"
+        (cerrado)="mostrarForm.set(false)"
+      />
     }
 
-    @if (mostrarFormPago()) {
-      @if (inscripcionActiva(); as i) {
-        <app-registrar-pago-modal
-          [inscripcionId]="i.id"
-          [alumnoNombre]="a.nombre"
-          [planNombre]="i.plan.nombre"
-          [saldoPendiente]="i.saldoPendiente"
-          (guardado)="onPagoGuardado()"
-          (cerrado)="mostrarFormPago.set(false)"
-        />
-      }
+    @if (inscripcionParaPago(); as i) {
+      <app-registrar-pago-modal
+        [inscripcionId]="i.id"
+        [alumnoNombre]="a.nombre"
+        [planNombre]="i.plan.nombre"
+        [saldoPendiente]="i.saldoPendiente"
+        (guardado)="onPagoGuardado()"
+        (cerrado)="inscripcionParaPago.set(null)"
+      />
+    }
+    @if (mostrarModalPlan()) {
+      <div class="overlay" (click)="cerrarModalPlan()">
+        <div class="confirm-modal" (click)="$event.stopPropagation()">
+          <h2>Alumno inactivo</h2>
+          <p>
+            <strong>{{ a.nombre }}</strong> no tiene un plan contratado vigente — no tiene ninguna
+            inscripción activa, o ya agotó las horas de la que tenía. ¿Deseas registrarle un plan
+            ahora?
+          </p>
+          <div class="acciones">
+            <button type="button" (click)="cerrarModalPlan()">Ahora no</button>
+            <button type="button" class="btn-primario" (click)="irAAgregarPlan()">
+              Agregar plan
+            </button>
+          </div>
+        </div>
+      </div>
     }
   }
 </div>

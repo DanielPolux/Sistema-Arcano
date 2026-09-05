@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Plan } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePlanDto } from './dto/create-plan.dto';
@@ -48,7 +53,20 @@ export class PlanesService {
   }
 
   async update(id: string, academiaId: string | null, dto: UpdatePlanDto) {
-    await this.findOne(id, academiaId);
+    const actual = await this.findOne(id, academiaId);
+    const cambiaHoras =
+      (dto.horasViaPublica !== undefined &&
+        dto.horasViaPublica !== actual.horasViaPublica) ||
+      (dto.horasCircuito !== undefined &&
+        dto.horasCircuito !== actual.horasCircuito);
+    if (
+      cambiaHoras &&
+      (await this.prisma.inscripcion.count({ where: { planId: id } }))
+    ) {
+      throw new BadRequestException(
+        'Este plan ya tiene inscripciones. Crea un nuevo plan para ofrecer otras horas; las horas contratadas deben conservarse.',
+      );
+    }
     const plan = await this.prisma.plan.update({ where: { id }, data: dto });
     return this.conTotalHoras(plan);
   }

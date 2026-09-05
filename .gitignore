@@ -3,6 +3,11 @@
 Thumbs.db
 .vscode/
 .idea/
+.claude/settings.local.json
+*.log
+.env
+.env.*
+!.env.example
 
 # Cada subproyecto (backend/, frontend/) trae su propio .gitignore
 # para node_modules, dist, .env, etc.

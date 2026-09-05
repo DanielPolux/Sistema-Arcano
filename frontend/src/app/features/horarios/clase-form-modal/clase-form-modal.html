@@ -18,16 +18,25 @@
       <!-- El instructor solo marca asistencia; no reprograma la clase -->
       <p class="solo-lectura"><strong>Alumno:</strong> {{ clase?.alumno?.nombre }}</p>
       <p class="solo-lectura">
-        <strong>Horario:</strong> {{ clase?.horaInicio | date: 'short' }} – {{ clase?.horaFin | date: 'shortTime' }}
+        <strong>Horario:</strong> {{ clase?.horaInicio | date: 'short' }} –
+        {{ clase?.horaFin | date: 'shortTime' }}
       </p>
-      <p class="solo-lectura"><strong>Práctica:</strong> {{ tipoPracticaLabel[formData.tipoPractica] }}</p>
+      <p class="solo-lectura">
+        <strong>Práctica:</strong> {{ tipoPracticaLabel[formData.tipoPractica] }}
+      </p>
     } @else {
       <label>
         Alumno
         @if (alumnoFijo) {
           <input type="text" [value]="alumnoFijo.nombre" disabled />
         } @else {
-          <select name="alumnoId" [(ngModel)]="formData.alumnoId" (ngModelChange)="onFiltroSlotCambiado()" required>
+          <select
+            [disabled]="modo !== 'crear'"
+            name="alumnoId"
+            [(ngModel)]="formData.alumnoId"
+            (ngModelChange)="onFiltroSlotCambiado()"
+            required
+          >
             <option value="" disabled>Selecciona un alumno</option>
             @for (a of alumnos(); track a.id) {
               <option [value]="a.id">{{ a.nombre }}</option>
@@ -36,9 +45,37 @@
         }
       </label>
 
+      @if (modo === 'crear') {
+        <label
+          >Plan contratado
+          <select name="inscripcionId" [(ngModel)]="inscripcionId" required>
+            <option value="" disabled>Selecciona una inscripción</option>
+            @for (i of inscripcionesDisponibles(); track i.id) {
+              <option [value]="i.id">
+                {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }} ·
+                {{ i.horasDisponibles }}h disponibles
+              </option>
+            }
+          </select>
+        </label>
+        @if (cargaInscripciones.cargando()) {
+          <p>Cargando planes...</p>
+        }
+        @if (cargaInscripciones.error()) {
+          <p role="alert">{{ cargaInscripciones.error() }}</p>
+          <button type="button" (click)="reintentarPlanes()">Reintentar</button>
+        }
+      } @else {
+        <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
+      }
       <label>
         Instructor
-        <select name="instructorId" [(ngModel)]="formData.instructorId" (ngModelChange)="onFiltroSlotCambiado()" required>
+        <select
+          name="instructorId"
+          [(ngModel)]="formData.instructorId"
+          (ngModelChange)="onFiltroSlotCambiado()"
+          required
+        >
           <option value="" disabled>Selecciona un instructor</option>
           @for (i of instructores(); track i.id) {
             <option [value]="i.id">{{ i.nombre }}</option>
@@ -48,7 +85,11 @@
 
       <label>
         Vehículo (opcional)
-        <select name="vehiculoId" [(ngModel)]="formData.vehiculoId" (ngModelChange)="onFiltroSlotCambiado()">
+        <select
+          name="vehiculoId"
+          [(ngModel)]="formData.vehiculoId"
+          (ngModelChange)="onFiltroSlotCambiado()"
+        >
           <option value="">Sin asignar</option>
           @for (v of vehiculos(); track v.id) {
             <option [value]="v.id">{{ v.placa }}</option>
@@ -88,8 +129,8 @@
           <span class="ayuda-campo">Comprobando disponibilidad…</span>
         } @else {
           <span class="ayuda-campo"
-            >Las clases duran 2 horas fijas (1 a 2pm es el refrigerio); solo se muestran los horarios libres para el
-            alumno, instructor y vehículo elegidos.</span
+            >Las clases duran 2 horas fijas (1 a 2pm es el refrigerio); solo se muestran los
+            horarios libres para el alumno, instructor y vehículo elegidos.</span
           >
         }
       </label>
@@ -106,7 +147,9 @@
       </label>
     }
 
-    @if (modo === 'asistencia' && formData.estado === EstadoClase.COMPLETADA) {
+    @if (
+      (modo === 'asistencia' || modo === 'editar') && formData.estado === EstadoClase.COMPLETADA
+    ) {
       <label>
         Nivel del alumno en esta clase
         <select name="nivelEvaluacion" [(ngModel)]="evaluacion.nivel">
@@ -116,8 +159,32 @@
         </select>
       </label>
 
+      <label
+        >Logros<textarea
+          name="logros"
+          [(ngModel)]="evaluacion.logros"
+          rows="2"
+          placeholder="Qué realizó correctamente"
+        ></textarea>
+      </label>
+      <label
+        >Por mejorar<textarea
+          name="porMejorar"
+          [(ngModel)]="evaluacion.porMejorar"
+          rows="2"
+          placeholder="Dificultades observadas"
+        ></textarea>
+      </label>
+      <label
+        >Próxima clase<textarea
+          name="proximaClase"
+          [(ngModel)]="evaluacion.proximaClase"
+          rows="2"
+          placeholder="Qué debe practicar"
+        ></textarea>
+      </label>
       <label>
-        Observaciones de la evaluación
+        Observaciones anteriores / adicionales
         <textarea
           name="observacionesEvaluacion"
           rows="2"
@@ -138,7 +205,12 @@
 
     <div class="acciones">
       @if (modo !== 'crear') {
-        <button type="button" class="btn-peligro" (click)="cancelarClase()" [disabled]="guardando()">
+        <button
+          type="button"
+          class="btn-peligro"
+          (click)="cancelarClase()"
+          [disabled]="guardando()"
+        >
           Cancelar clase
         </button>
       }
