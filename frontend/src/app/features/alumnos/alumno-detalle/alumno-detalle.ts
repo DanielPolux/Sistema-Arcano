@@ -1,3 +1,4 @@
+import { descargarArchivo } from '../../../shared/utils/descargar-archivo';
 import { OperacionConfiguracion } from '../../../shared/utils/operacion-configuracion';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -24,6 +25,7 @@ const DURACION_AGENDADO_HORAS = 2; // el botón de agendar clase siempre propone
   styleUrl: './alumno-detalle.scss',
 })
 export class AlumnoDetalle implements OnInit {
+  readonly operacionComprobante = new OperacionConfiguracion();
   readonly operacionEstado = new OperacionConfiguracion();
   filtroInscripcion = signal('');
   pagosVisibles = computed(() =>
@@ -87,6 +89,10 @@ export class AlumnoDetalle implements OnInit {
     private evaluacionesService: EvaluacionesService,
     private pagosService: PagosService,
   ) {}
+
+  descargarComprobante(pago: Pago) {
+    this.operacionComprobante.ejecutar(this.pagosService.comprobante(pago.id), blob => descargarArchivo(blob, `Pago-${pago.id}.pdf`));
+  }
 
   ngOnInit() {
     this.alumnoId = this.route.snapshot.paramMap.get('id')!;

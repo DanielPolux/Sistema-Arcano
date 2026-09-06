@@ -1,3 +1,4 @@
+import { descargarArchivo } from '../../shared/utils/descargar-archivo';
 import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { CargaLista } from '../../shared/utils/carga-lista';
 import { map } from 'rxjs';
@@ -51,6 +52,10 @@ export class Pagos implements OnInit, OnDestroy {
   ) {}
 
   ngOnDestroy() { this.cargaPagos.destruir(); this.cargaAlumnos.destruir(); this.cargaFormasPago.destruir(); this.cargaInscripcionesConSaldo.destruir();  }
+
+  descargarComprobante(pago: Pago) {
+    this.operacion.ejecutar(this.pagosService.comprobante(pago.id), blob => descargarArchivo(blob, `Pago-${pago.id}.pdf`));
+  }
 
   ngOnInit() {
     this.cargar();

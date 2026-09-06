@@ -19,12 +19,25 @@ import { PagosService } from './pagos.service';
 import { CreatePagoDto } from './dto/create-pago.dto';
 import { fechaPago } from './fecha-pago';
 import { BadRequestException } from '@nestjs/common';
+import { Header, StreamableFile } from '@nestjs/common';
+import { comprobantePago } from './comprobante-pago';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
 @Controller('pagos')
 export class PagosController {
   constructor(private service: PagosService) {}
+
+  @Get(':id/comprobante')
+  @Header('Cache-Control', 'no-store')
+  async comprobante(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    if (user.rol !== Rol.SUPER_ADMIN && !user.academiaId) throw new ForbiddenException('Academia requerida');
+    const pago = await this.service.obtenerComprobante(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return new StreamableFile(await comprobantePago(pago), {
+      type: 'application/pdf',
+      disposition: `attachment; filename="Pago-${pago.id}.pdf"`,
+    });
+  }
 
   @Post()
   registrar(@Body() dto: CreatePagoDto, @CurrentUser() user: JwtPayload) {

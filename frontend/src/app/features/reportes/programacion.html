@@ -1,0 +1,126 @@
+<app-page-header
+  titulo="Programación diaria"
+  subtitulo="Prepara el horario del día siguiente para compartir con tus instructores."
+>
+  <svg icon viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M8 2v4m8-4v4" /></svg>
+</app-page-header>
+<section class="panel">
+  <form (ngSubmit)="generar()">
+    @if (auth.usuario()?.rol === 'SUPER_ADMIN') {
+      <label
+        >Academia<select
+          name="academia"
+          [(ngModel)]="academiaId"
+          (ngModelChange)="invalidar()"
+          required
+        >
+          <option value="">Selecciona una academia</option>
+          @for (a of academias(); track a.id) {
+            <option [value]="a.id">{{ a.nombre }}</option>
+          }
+        </select></label
+      >
+    }
+    <label
+      >Fecha de las clases<input
+        type="date"
+        name="fecha"
+        [(ngModel)]="fecha"
+        (ngModelChange)="invalidar()"
+        required
+    /></label>
+    <button type="submit" [disabled]="cargando() || descargando()">
+      {{ cargando() ? 'Generando…' : 'Generar / actualizar' }}
+    </button>
+  </form>
+  @if (errorAcademias()) {
+    <p role="alert" class="error">
+      {{ errorAcademias() }} <button (click)="cargarAcademias()">Reintentar</button>
+    </p>
+  }
+  <p>
+    Descarga la versión individual para cada instructor o el cuadro general para administración. El
+    envío es manual; actualiza el cuadro si cambian las clases.
+  </p>
+</section>
+@if (error()) {
+  <p role="alert" class="error">{{ error() }}</p>
+}
+@if (dato(); as d) {
+  <section class="panel">
+    <div class="acciones">
+      <label
+        >Instructor<select
+          [ngModel]="instructorId()"
+          (ngModelChange)="instructorId.set($event)"
+          [disabled]="descargando()"
+        >
+          <option value="">Todos · cuadro general</option>
+          @for (i of d.instructores; track i.id) {
+            <option [value]="i.id">{{ i.nombre }}</option>
+          }
+        </select></label
+      >
+      <button (click)="pdf()" [disabled]="descargando()">Descargar PDF</button>
+      <button
+        (click)="png()"
+        [disabled]="descargando() || instructores().length === 0 || instructores().length > 3"
+      >
+        Descargar imagen PNG
+      </button>
+    </div>
+    @if (instructores().length > 3) {
+      <p>
+        Para una imagen legible, selecciona un instructor. El PDF general incluye a todos en grupos
+        de hasta tres.
+      </p>
+    }
+    <h2>{{ d.academia }} · {{ fechaTexto(d.fecha) }}</h2>
+    <p>
+      {{ cantidad() }} clases programadas · Generado:
+      {{ d.generado | date: 'dd/MM/yyyy HH:mm' : '-0500' }} (Perú)
+    </p>
+    <p>
+      Cada fila indica el número de hora de práctica del plan: (01), (02), hasta completar las horas contratadas. La numeración sigue el
+      orden de las clases programadas y completadas de cada inscripción.
+    </p>
+    @if (cantidad() === 0) {
+      <p>No hay clases programadas para esta selección.</p>
+    }
+    @if (instructores().length) {
+      <div class="tabla">
+        <table>
+          <thead>
+            <tr>
+              <th>Inicio</th>
+              <th>Fin</th>
+              @for (i of instructores(); track i.id) {
+                <th>{{ i.nombre }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of horas; track h) {
+              <tr>
+                <th>{{ hora(h) }}</th>
+                <th>{{ hora(h + 1) }}</th>
+                @for (i of instructores(); track i.id) {
+                  <td
+                    [class.ocupado]="clases(i.id, h).length"
+                    [class.refrigerio]="h === 13 && !clases(i.id, h).length"
+                  >
+                    @for (c of clases(i.id, h); track c.id) {
+                      <strong>{{ c.alumno }} {{ etiqueta(c, h) }}</strong>
+                    } @empty {
+                      {{ h === 13 ? 'Refrigerio' : 'Libre' }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

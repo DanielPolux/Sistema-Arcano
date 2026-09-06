@@ -35,6 +35,20 @@ async function stop(){const r=await fetch(origin+'/local/stop',{method:'POST',he
   for(const match of html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)){assert.ok(!/^https?:/.test(match[1]));assert.equal((await fetch(origin+'/'+match[1])).status,200);}
   console.log('OK: cuentas nuevas, sin datos demo, protección Host/Origin y recursos locales');
   response=await post('/api/alumnos',{nombre:'Alumno conservado'},headers);assert.equal(response.status,201,await response.text());
+  const crear=async (ruta,datos)=>{const r=await post('/api/'+ruta,datos,headers);assert.equal(r.status,201,await r.clone().text());return r.json();};
+  const alumno=(await get('alumnos'))[0];
+  const forma=(await get('catalogos/formas-pago'))[0];
+  const categoria=(await get('catalogos/categorias-licencia'))[0];
+  const plan=await crear('planes',{nombre:'Plan QA',horasViaPublica:10,horasCircuito:0,precio:100,serviciosIncluidos:[]});
+  const inscripcion=await crear('inscripciones',{alumnoId:alumno.id,planId:plan.id,categoriaId:categoria.id,formaPagoId:forma.id,fechaInicio:'2030-01-01',monto:100});
+  const instructor=await crear('instructores',{nombre:'Instructor QA'});
+  const vehiculo=await crear('vehiculos',{placa:'QA-101',instructorId:instructor.id});
+  for(const hora of ['05','20']) await crear('horarios',{alumnoId:alumno.id,inscripcionId:inscripcion.id,instructorId:instructor.id,vehiculoId:vehiculo.id,horaInicio:`2030-01-10T${hora}:00:00-05:00`,horaFin:`2030-01-10T${String(Number(hora)+2).padStart(2,'0')}:00:00-05:00`,tipoPractica:'VIA_PUBLICA'});
+  const programacion=await get('reportes/programacion?fecha=2030-01-10');assert.equal(programacion.clases.length,2);assert.equal(programacion.clases[1].fin,'22:00');
+  let documento=await fetch(origin+`/api/reportes/programacion/${programacion.id}/pdf`,{headers});assert.equal(documento.status,200);assert.equal(Buffer.from(await documento.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  const pago=await crear('pagos',{inscripcionId:inscripcion.id,formaPagoId:forma.id,monto:25,fecha:'2030-01-10'});
+  documento=await fetch(origin+`/api/pagos/${pago.id}/comprobante`,{headers});assert.equal(documento.status,200);assert.equal(Buffer.from(await documento.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  console.log('OK: horario 05:00–22:00, relación instructor/vehículo, programación PDF y comprobante de pago desde instalación');
   response=await fetch(origin+'/local/backup',{method:'POST'});assert.equal(response.status,403);
   response=await fetch(origin+'/local/backup',{method:'POST',headers});assert.equal(response.status,200, response.statusText);
   const backup=path.join(data,'prueba.dump');fs.writeFileSync(backup,Buffer.from(await response.arrayBuffer()));

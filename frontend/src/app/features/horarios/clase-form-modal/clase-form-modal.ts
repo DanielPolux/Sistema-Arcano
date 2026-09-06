@@ -1,3 +1,4 @@
+import { Subscription, tap } from 'rxjs';
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { Inscripcion } from '../../../core/models/inscripcion.model';
 import { CargaLista } from '../../../shared/utils/carga-lista';
@@ -36,9 +37,9 @@ const NIVELES_EVALUACION = Object.values(NivelEvaluacion);
 
 // Horas de inicio válidas para una clase — mismas que valida el backend (ver
 // generarHorasInicioValidas/HORAS_INICIO_VALIDAS en horarios.service.ts): cualquier hora en punto
-// entre las 6am y las 8pm, sin que la clase (siempre de 2h) se cruce con el refrigerio de 1 a 2pm.
-const HORA_APERTURA = 6;
-const HORA_CIERRE = 20;
+// entre las 05:00 y las 22:00, sin que la clase (siempre de 2h) se cruce con el refrigerio de 1 a 2pm.
+const HORA_APERTURA = 5;
+const HORA_CIERRE = 22;
 const ALMUERZO_INICIO = 13;
 const ALMUERZO_FIN = 14;
 const DURACION_DEFECTO_HORAS = 2;
@@ -71,14 +72,12 @@ interface ClaseFormData {
   estado: EstadoClase;
 }
 
-function formatoHora12(hora: number): string {
-  const periodo = hora < 12 ? 'am' : 'pm';
-  const hora12 = hora % 12 === 0 ? 12 : hora % 12;
-  return `${hora12}:00${periodo}`;
+function formatoHora24(hora: number): string {
+  return `${String(hora).padStart(2, '0')}:00`;
 }
 
 function etiquetaSlot(hora: number): string {
-  return `${formatoHora12(hora)} - ${formatoHora12(hora + DURACION_DEFECTO_HORAS)}`;
+  return `${formatoHora24(hora)} - ${formatoHora24(hora + DURACION_DEFECTO_HORAS)}`;
 }
 
 /** "Hoy" en fecha local (yyyy-MM-dd) — ver nota de zona horaria en inscripciones.ts. */
@@ -124,15 +123,26 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   readonly cargaInscripciones = new CargaLista<Inscripcion>();
   inscripcionId = '';
   private ultimoAlumno = '';
+  private peticionSlots?: Subscription;
+  private peticionDia?: Subscription;
+  private catalogos = new Subscription();
+  clasesDia = signal<Clase[]>([]);
+  cargandoRecursos = signal(false);
+  errorRecursos = signal('');
+  private diaConsultado = '';
+
   ngOnDestroy() {
     this.cargaInscripciones.destruir();
+    this.peticionSlots?.unsubscribe();
+    this.peticionDia?.unsubscribe();
+    this.catalogos.unsubscribe();
   }
   reintentarPlanes() {
     this.ultimoAlumno = '';
     this.onFiltroSlotCambiado();
   }
   inscripcionesDisponibles() {
-    return this.cargaInscripciones.datos().filter((i) => i.activo && i.estado === 'ACTIVA');
+    return this.cargaInscripciones.datos().filter((i) => this.planElegible(i));
   }
   @Input() modo: ModoClaseForm = 'crear';
   @Input() clase: Clase | null = null; // presente en 'editar' y 'asistencia'
@@ -191,9 +201,9 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   ngOnInit() {
     // En modo asistencia no se reprograma la clase, así que no hace falta cargar estos catálogos.
     if (this.modo !== 'asistencia') {
-      this.alumnosService.listar().subscribe((data) => this.alumnos.set(data));
-      this.instructoresService.listar().subscribe((data) => this.instructores.set(data));
-      this.vehiculosService.listar().subscribe((data) => this.vehiculos.set(data));
+      this.catalogos.add(this.alumnosService.listar().subscribe({ next: data => this.alumnos.set(data), error: () => this.error.set('No se pudieron cargar los alumnos. Cierra y vuelve a abrir el formulario.') }));
+      this.catalogos.add(this.instructoresService.listar().subscribe({ next: data => { this.instructores.set(data); }, error: () => this.error.set('No se pudieron cargar los instructores. Cierra y vuelve a abrir el formulario.') }));
+      this.catalogos.add(this.vehiculosService.listar().subscribe({ next: data => { this.vehiculos.set(data); this.autocompletarVehiculo(); }, error: () => this.error.set('No se pudieron cargar los vehículos. Cierra y vuelve a abrir el formulario.') }));
     }
 
     if (this.clase) {
@@ -231,11 +241,11 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       };
     }
 
-    this.actualizarSlotsLibres();
+    this.onFiltroSlotCambiado();
   }
 
   // Horas seleccionables en el <select>. Si la clase que se está editando tiene un horario
-  // "legado" (de antes de las reglas actuales de horario laboral, ej. 8:30am o antes de las 6am)
+  // "legado" (de antes de las reglas actuales de horario laboral, ej. 8:30am o antes de las 05:00)
   // se agrega como opción extra para no perder el valor actual — no se ofrece para clases nuevas,
   // y como bloquesLibres solo conoce las horas en punto de HORAS_INICIO_VALIDAS, el legado se
   // mantiene siempre (nunca podría salir "libre"). Las horas válidas, en cambio, se filtran
@@ -276,10 +286,87 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       this.ultimoAlumno = this.formData.alumnoId;
       this.inscripcionId = '';
       if (this.ultimoAlumno)
-        this.cargaInscripciones.cargar(this.inscripcionesService.listar(this.ultimoAlumno));
+        this.cargaInscripciones.cargar(this.inscripcionesService.listar(this.ultimoAlumno).pipe(tap(planes => this.autocompletarPlan(planes))));
       else this.cargaInscripciones.fallar('Selecciona un alumno');
     }
+    if (this.modo === 'crear') {
+      this.autocompletarPlan(this.cargaInscripciones.datos());
+      this.actualizarRecursos();
+    }
     this.actualizarSlotsLibres();
+  }
+
+  private planElegible(i: Inscripcion) {
+    return i.activo && i.estado === 'ACTIVA' && i.horasDisponibles >= 2 &&
+      (!this.formData.fecha || i.fechaInicio.slice(0, 10) <= this.formData.fecha);
+  }
+
+  private autocompletarPlan(planes: Inscripcion[]) {
+    const disponibles = planes.filter(i => this.planElegible(i)).sort((a,b) => a.fechaInicio.localeCompare(b.fechaInicio) || a.id.localeCompare(b.id));
+    if (!disponibles.some(i => i.id === this.inscripcionId)) this.inscripcionId = disponibles[0]?.id ?? '';
+  }
+
+  private academiaAlumno() {
+    return this.alumnoFijo?.academiaId ?? this.alumnos().find(a => a.id === this.formData.alumnoId)?.academiaId;
+  }
+
+  private ocupado(id: string, tipo: 'instructor' | 'vehiculo') {
+    if (!this.formData.fecha || this.formData.horaInicio === '') return true;
+    const { horaInicio, horaFin } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
+    return this.clasesDia().some(c => c.id !== this.clase?.id && c.estado !== EstadoClase.CANCELADA &&
+      c[tipo]?.id === id && new Date(c.horaInicio) < horaFin && new Date(c.horaFin) > horaInicio);
+  }
+
+  instructoresDisponibles() {
+    if (this.modo !== 'crear') return this.instructores();
+    if (this.cargandoRecursos() || this.errorRecursos() || this.diaConsultado !== this.formData.fecha) return [];
+    const academia = this.academiaAlumno();
+    return this.instructores().filter(i => i.activo && (!academia || i.academiaId === academia) && !this.ocupado(i.id, 'instructor'));
+  }
+
+  vehiculosDisponibles() {
+    if (this.modo !== 'crear') return this.vehiculos();
+    if (this.cargandoRecursos() || this.errorRecursos() || this.diaConsultado !== this.formData.fecha) return [];
+    const academia = this.academiaAlumno();
+    return this.vehiculos().filter(v => v.activo && (!academia || v.academiaId === academia) && !this.ocupado(v.id, 'vehiculo'));
+  }
+
+  onInstructorCambiado() {
+    if (this.modo === 'crear') { this.formData.vehiculoId = ''; this.autocompletarVehiculo(); }
+    this.actualizarSlotsLibres();
+  }
+
+  onVehiculoCambiado() { this.actualizarSlotsLibres(); }
+
+  private autocompletarVehiculo() {
+    if (this.modo !== 'crear' || !this.formData.instructorId || this.formData.vehiculoId) return;
+    this.formData.vehiculoId = this.vehiculosDisponibles()
+      .filter(v => (v.instructorId ?? v.instructor?.id) === this.formData.instructorId)
+      .sort((a,b) => a.placa.localeCompare(b.placa))[0]?.id ?? '';
+  }
+
+  private reconciliarRecursos() {
+    if (this.formData.instructorId && !this.instructoresDisponibles().some(i => i.id === this.formData.instructorId)) {
+      this.formData.instructorId = ''; this.formData.vehiculoId = '';
+    }
+    if (this.formData.vehiculoId && !this.vehiculosDisponibles().some(v => v.id === this.formData.vehiculoId)) this.formData.vehiculoId = '';
+    this.autocompletarVehiculo();
+  }
+
+  actualizarRecursos() {
+    this.peticionDia?.unsubscribe();
+    this.diaConsultado = '';
+    this.clasesDia.set([]);
+    this.errorRecursos.set('');
+    if (!this.formData.fecha || this.formData.horaInicio === '') { this.cargandoRecursos.set(false); return; }
+    const fecha = this.formData.fecha;
+    const { horaInicio: desde } = this.construirRango(fecha, 0);
+    const hasta = new Date(desde); hasta.setDate(hasta.getDate() + 1);
+    this.cargandoRecursos.set(true);
+    this.peticionDia = this.horariosService.semana(desde, hasta).subscribe({
+      next: clases => { this.clasesDia.set(clases); this.diaConsultado = fecha; this.cargandoRecursos.set(false); this.reconciliarRecursos(); },
+      error: () => { this.cargandoRecursos.set(false); this.errorRecursos.set('No se pudo comprobar la disponibilidad. Reintenta antes de guardar.'); },
+    });
   }
 
   private actualizarSlotsLibres() {
@@ -288,14 +375,15 @@ export class ClaseFormModal implements OnInit, OnDestroy {
     const [anio, mes, dia] = this.formData.fecha.split('-').map(Number);
     const fecha = new Date(anio, mes - 1, dia);
 
+    this.peticionSlots?.unsubscribe();
     this.cargandoSlots.set(true);
-    this.horariosService
+    this.peticionSlots = this.horariosService
       .bloquesLibres(
         fecha,
         {
           alumnoId: this.formData.alumnoId || undefined,
-          instructorId: this.formData.instructorId || undefined,
-          vehiculoId: this.formData.vehiculoId || undefined,
+          instructorId: this.modo === 'crear' ? undefined : this.formData.instructorId || undefined,
+          vehiculoId: this.modo === 'crear' ? undefined : this.formData.vehiculoId || undefined,
         },
         this.clase?.id,
       )
@@ -316,6 +404,7 @@ export class ClaseFormModal implements OnInit, OnDestroy {
           const mantenerActual = esLegado || this.esHorarioActualSinMover();
           if (actual !== '' && !mantenerActual && !libres.has(actual)) {
             this.formData.horaInicio = '';
+            if (this.modo === 'crear') { this.formData.instructorId = ''; this.formData.vehiculoId = ''; }
           }
         },
         // Si falla la consulta no se bloquea el formulario: se muestran todas las horas válidas y
@@ -363,6 +452,9 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.modo === 'crear' && (this.cargandoSlots() || this.cargandoRecursos() || this.errorRecursos() || !this.instructoresDisponibles().some(i => i.id === this.formData.instructorId) || (this.formData.vehiculoId && !this.vehiculosDisponibles().some(v => v.id === this.formData.vehiculoId)))) {
+      this.error.set('Comprueba la disponibilidad y selecciona un instructor y vehículo libres.'); return;
+    }
     if (this.modo === 'crear' && !this.inscripcionId) {
       this.error.set('Selecciona el plan contratado para esta clase.');
       return;

@@ -16,8 +16,8 @@ const DOMINGO = (hora: number, minuto = 0) =>
   new Date(2026, 7, 16, hora, minuto); // 16/08/2026 es domingo
 
 // Espejo de HORAS_INICIO_VALIDAS en horarios.service.ts (no se exporta, así que se repite acá):
-// cada hora en punto entre 6am y 8pm que no cruce el refrigerio de 1 a 2pm.
-const TODAS_LAS_HORAS = [6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18];
+// cada hora en punto entre 05:00 y 22:00 que no cruce el refrigerio de 1 a 2pm.
+const TODAS_LAS_HORAS = [5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20];
 
 function crearPrismaMock() {
   return {
@@ -118,12 +118,12 @@ describe('HorariosService', () => {
     });
 
     it('rechaza una hora de inicio fuera del horario laboral o que cruce el refrigerio', async () => {
-      // 5am: antes de que abra (6am)
+      // 04:00: antes de la apertura
       await expect(
         service.create({
           ...dtoBase,
-          horaInicio: LUNES(5).toISOString(),
-          horaFin: LUNES(7).toISOString(),
+          horaInicio: LUNES(4).toISOString(),
+          horaFin: LUNES(6).toISOString(),
         }),
       ).rejects.toThrow(/2 horas fijas/);
 
@@ -136,12 +136,12 @@ describe('HorariosService', () => {
         }),
       ).rejects.toThrow(/2 horas fijas/);
 
-      // 7pm: no alcanza a terminar antes del cierre (8pm)
+      // 21:00: no alcanza a terminar antes del cierre (22:00)
       await expect(
         service.create({
           ...dtoBase,
-          horaInicio: LUNES(19).toISOString(),
-          horaFin: LUNES(21).toISOString(),
+          horaInicio: LUNES(21).toISOString(),
+          horaFin: LUNES(23).toISOString(),
         }),
       ).rejects.toThrow(/2 horas fijas/);
     });
@@ -570,11 +570,11 @@ describe('HorariosService', () => {
     });
 
     it('permite editar (sin mover el horario) una clase con horario "legado" que ya no calza con las horas válidas', async () => {
-      // Clase creada antes de que se extendiera el horario laboral a las 6am, a las 5-7am (ya no
-      // es una hora válida hoy). Debe poder seguir editándose mientras no se reprograme.
+      // Clase histórica de 04:00 a 07:00, fuera del horario y duración actuales.
+      // Debe poder seguir editándose mientras no se reprograme.
       const claseLegado = {
         ...claseActual,
-        horaInicio: LUNES(5),
+        horaInicio: LUNES(4),
         horaFin: LUNES(7),
       };
       prisma.clase.findUnique.mockResolvedValue(claseLegado);
@@ -586,7 +586,7 @@ describe('HorariosService', () => {
 
       await expect(
         service.update('clase-1', academiaId, {
-          horaInicio: LUNES(5).toISOString(),
+          horaInicio: LUNES(4).toISOString(),
           horaFin: LUNES(7).toISOString(),
           notas: 'corregido',
         }),

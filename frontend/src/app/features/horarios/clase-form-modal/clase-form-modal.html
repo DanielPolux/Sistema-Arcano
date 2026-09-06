@@ -69,15 +69,49 @@
         <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
       }
       <label>
+        Fecha
+        <input
+          type="date"
+          name="fecha"
+          [(ngModel)]="formData.fecha"
+          (ngModelChange)="onFiltroSlotCambiado()"
+          [min]="modo === 'crear' ? minFecha : null"
+          required
+        />
+      </label>
+      <label>
+        Horario
+        <select name="horaInicio" [(ngModel)]="formData.horaInicio" (ngModelChange)="onFiltroSlotCambiado()" required>
+          <option [ngValue]="''" disabled>Selecciona un horario</option>
+          @for (s of opcionesSlot; track s.valor) {
+            <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
+          }
+        </select>
+        @if (cargandoSlots()) {
+          <span class="ayuda-campo">Comprobando disponibilidad…</span>
+        } @else {
+          <span class="ayuda-campo"
+            >Las clases duran 2 horas fijas (13:00–14:00 es el refrigerio); solo se muestran los
+            horarios libres para el alumno. Los instructores y vehículos se filtran según la hora elegida.</span
+          >
+        }
+      </label>
+      @if (modo === 'crear') {
+        @if (cargandoRecursos()) { <p>Comprobando instructores y vehículos libres…</p> }
+        @if (errorRecursos()) { <p role="alert">{{ errorRecursos() }}</p><button type="button" (click)="actualizarRecursos()">Reintentar disponibilidad</button> }
+        @if (!cargandoRecursos() && !errorRecursos() && !instructoresDisponibles().length) { <p>No hay instructores disponibles. Selecciona otra fecha u hora.</p> }
+      }
+      <label>
         Instructor
         <select
           name="instructorId"
           [(ngModel)]="formData.instructorId"
-          (ngModelChange)="onFiltroSlotCambiado()"
+          [disabled]="modo === 'crear' && (cargandoRecursos() || !formData.fecha || formData.horaInicio === '')"
+          (ngModelChange)="onInstructorCambiado()"
           required
         >
           <option value="" disabled>Selecciona un instructor</option>
-          @for (i of instructores(); track i.id) {
+          @for (i of instructoresDisponibles(); track i.id) {
             <option [value]="i.id">{{ i.nombre }}</option>
           }
         </select>
@@ -88,10 +122,10 @@
         <select
           name="vehiculoId"
           [(ngModel)]="formData.vehiculoId"
-          (ngModelChange)="onFiltroSlotCambiado()"
+          (ngModelChange)="onVehiculoCambiado()"
         >
           <option value="">Sin asignar</option>
-          @for (v of vehiculos(); track v.id) {
+          @for (v of vehiculosDisponibles(); track v.id) {
             <option [value]="v.id">{{ v.placa }}</option>
           }
         </select>
@@ -106,34 +140,6 @@
         </select>
       </label>
 
-      <label>
-        Fecha
-        <input
-          type="date"
-          name="fecha"
-          [(ngModel)]="formData.fecha"
-          (ngModelChange)="onFiltroSlotCambiado()"
-          [min]="modo === 'crear' ? minFecha : null"
-          required
-        />
-      </label>
-      <label>
-        Horario
-        <select name="horaInicio" [(ngModel)]="formData.horaInicio" required>
-          <option [ngValue]="''" disabled>Selecciona un horario</option>
-          @for (s of opcionesSlot; track s.valor) {
-            <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
-          }
-        </select>
-        @if (cargandoSlots()) {
-          <span class="ayuda-campo">Comprobando disponibilidad…</span>
-        } @else {
-          <span class="ayuda-campo"
-            >Las clases duran 2 horas fijas (1 a 2pm es el refrigerio); solo se muestran los
-            horarios libres para el alumno, instructor y vehículo elegidos.</span
-          >
-        }
-      </label>
     }
 
     @if (modo !== 'crear') {

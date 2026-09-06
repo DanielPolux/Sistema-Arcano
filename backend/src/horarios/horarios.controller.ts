@@ -95,7 +95,7 @@ export class HorariosController {
     );
   }
 
-  // Vista principal del calendario semanal (grilla de los 7 días, 6am-8pm) que consume el frontend
+  // Vista principal del calendario semanal (grilla de los 7 días, 05:00–22:00) que consume el frontend
   @Get('semana')
   async findSemana(
     @CurrentUser() user: JwtPayload,

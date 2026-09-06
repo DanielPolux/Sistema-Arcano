@@ -1,4 +1,4 @@
-param([switch]$SkipBuild, [switch]$SkipDependencies)
+﻿param([switch]$SkipBuild, [switch]$SkipDependencies)
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $buildRoot = Join-Path $repo '.build\windows'
@@ -55,7 +55,7 @@ foreach ($dir in @('bin','lib','share')) { Copy-Item (Join-Path $toolsRoot "pgsq
 Copy-Item (Join-Path $toolsRoot 'pgsql\server_license.txt'),(Join-Path $toolsRoot 'pgsql\commandlinetools_3rd_party_licenses.txt') (Join-Path $payload 'postgres')
 Copy-Item (Join-Path $downloadRoot 'vc_redist.x64.exe') (Join-Path $payload 'prerequisites')
 Copy-Item (Join-Path $PSScriptRoot 'GUIA-CLIENTE.html') $payload
-@{ version='1.0.0'; postgresMajor=17; builtAt=(Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json | Set-Content (Join-Path $payload 'version.json') -Encoding UTF8
+@{ version='1.0.1'; postgresMajor=17; builtAt=(Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json | Set-Content (Join-Path $payload 'version.json') -Encoding UTF8
 'Componentes de terceros: Node.js (node/LICENSE), PostgreSQL (postgres/server_license.txt y commandlinetools_3rd_party_licenses.txt), Angular y bibliotecas del navegador (web/3rdpartylicenses.txt), dependencias del servidor (backend/node_modules, licencias en cada paquete), Microsoft Visual C++ Redistributable (instalador original firmado). Instalador construido con NSIS: https://nsis.sourceforge.io/License' | Set-Content (Join-Path $payload 'TERCEROS.txt') -Encoding UTF8
 Get-Content (Join-Path $toolsRoot 'nsis\COPYING') | Add-Content (Join-Path $payload 'TERCEROS.txt') -Encoding UTF8
 # Reject accidentally copied development credentials or database dumps.

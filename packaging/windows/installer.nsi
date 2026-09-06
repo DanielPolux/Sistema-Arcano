@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
@@ -15,10 +15,10 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\SistemaArcano"
 RequestExecutionLevel user
 SetCompressor /FINAL zlib
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.0.1.0"
 VIAddVersionKey "ProductName" "Sistema Arcano"
 VIAddVersionKey "FileDescription" "Instalador local de Sistema Arcano"
-VIAddVersionKey "FileVersion" "1.0.0"
+VIAddVersionKey "FileVersion" "1.0.1"
 VIAddVersionKey "LegalCopyright" "Sistema Arcano"
 Var TestMode
 !define MUI_ABORTWARNING

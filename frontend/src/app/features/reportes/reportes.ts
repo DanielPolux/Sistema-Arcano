@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -26,7 +27,7 @@ interface Opcion {
 }
 @Component({
   selector: 'app-reportes',
-  imports: [FormsModule, DatePipe, PageHeader],
+  imports: [RouterLink, FormsModule, DatePipe, PageHeader],
   templateUrl: './reportes.html',
   styleUrl: './reportes.scss',
 })

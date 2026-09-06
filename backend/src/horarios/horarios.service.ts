@@ -13,12 +13,12 @@ import { CreateClaseDto } from './dto/create-clase.dto';
 import { UpdateClaseDto } from './dto/update-clase.dto';
 import { AgendarRapidoDto } from './dto/agendar-rapido.dto';
 
-// Horario laboral: de 6am a 8pm, con un refrigerio fijo de 1 a 2pm. Toda clase dura 2 horas
+// Horario laboral: de 05:00 a 22:00, con un refrigerio fijo de 1 a 2pm. Toda clase dura 2 horas
 // exactas, así que las horas de inicio válidas son cada hora en punto dentro de esa ventana que
 // no haga que la clase se cruce con el refrigerio — se generan en vez de listarse a mano para que
 // HORA_APERTURA/HORA_CIERRE/ALMUERZO_* sigan siendo la única fuente de verdad.
-const HORA_APERTURA = 6; // 6:00am
-const HORA_CIERRE = 20; // 8:00pm
+const HORA_APERTURA = 5; // 05:00
+const HORA_CIERRE = 22; // 22:00
 const ALMUERZO_INICIO = 13; // 1:00pm
 const ALMUERZO_FIN = 14; // 2:00pm
 const DURACION_BLOQUE_MINUTOS = 120;
@@ -40,10 +40,8 @@ function generarHorasInicioValidas(): number[] {
 
 const HORAS_INICIO_VALIDAS = generarHorasInicioValidas();
 
-function formatoHora12(hora: number): string {
-  const periodo = hora < 12 ? 'am' : 'pm';
-  const hora12 = hora % 12 === 0 ? 12 : hora % 12;
-  return `${hora12}:00${periodo}`;
+function formatoHora24(hora: number): string {
+  return `${String(hora).padStart(2, '0')}:00`;
 }
 
 const INCLUDE_RELACIONES = {
@@ -87,7 +85,7 @@ export class HorariosService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Valida que la clase empiece en punto dentro del horario laboral (6am-8pm, sin cruzar el
+   * Valida que la clase empiece en punto dentro del horario laboral (05:00–22:00, sin cruzar el
    * refrigerio de 1-2pm) y dure exactamente 2 horas — no hay bloques fijos predefinidos, cualquier
    * hora en punto de HORAS_INICIO_VALIDAS sirve. La academia trabaja los 7 días de la semana,
    * domingo incluido.
@@ -102,9 +100,9 @@ export class HorariosService {
       HORAS_INICIO_VALIDAS.includes(horaInicio.getHours());
     if (!esHoraValida || duracionMinutos !== DURACION_BLOQUE_MINUTOS) {
       throw new BadRequestException(
-        `Las clases duran 2 horas fijas y se agendan en punto, entre las ${formatoHora12(HORA_APERTURA)} y las ` +
-          `${formatoHora12(HORA_CIERRE)}, sin cruzar el refrigerio (${formatoHora12(ALMUERZO_INICIO)} a ${formatoHora12(ALMUERZO_FIN)}). ` +
-          `Horas de inicio válidas: ${HORAS_INICIO_VALIDAS.map(formatoHora12).join(', ')}`,
+        `Las clases duran 2 horas fijas y se agendan en punto, entre las ${formatoHora24(HORA_APERTURA)} y las ` +
+          `${formatoHora24(HORA_CIERRE)}, sin cruzar el refrigerio (${formatoHora24(ALMUERZO_INICIO)} a ${formatoHora24(ALMUERZO_FIN)}). ` +
+          `Horas de inicio válidas: ${HORAS_INICIO_VALIDAS.map(formatoHora24).join(', ')}`,
       );
     }
   }
