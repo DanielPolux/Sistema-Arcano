@@ -48,7 +48,7 @@
           <input
             type="text"
             name="libreNombre"
-            [(ngModel)]="libre.nombre"
+            [(ngModel)]="alumnoLibre.datos.nombre"
             placeholder="Nombres y apellidos"
             required
           />
@@ -58,18 +58,18 @@
           <input
             type="tel"
             name="libreTelefono"
-            [(ngModel)]="libre.telefono"
-            (ngModelChange)="onTelefonoLibreCambiado()"
+            [(ngModel)]="alumnoLibre.datos.telefono"
+            (ngModelChange)="alumnoLibre.onTelefonoCambiado()"
             placeholder="987 654 321"
             required
           />
-          @if (buscandoLibre()) {
+          @if (alumnoLibre.buscando()) {
             <span class="ayuda-campo">Buscando…</span>
-          } @else if (libreEncontrado()?.alumno; as a) {
+          } @else if (alumnoLibre.encontrado()?.alumno; as a) {
             <span class="ayuda-campo libre-encontrado">Ya registrado como alumno libre: {{ a.nombre }}</span>
           }
         </label>
-        @if (libreEncontrado()?.solicitudAbierta; as sol) {
+        @if (alumnoLibre.encontrado()?.solicitudAbierta; as sol) {
           <p class="aviso-libre">
             Le quedan <strong>{{ sol.pendientes }} de {{ sol.clasesSolicitadas }}</strong> clase(s) por
             agendar de su pedido anterior — esta clase se descuenta de ahí.
@@ -83,11 +83,11 @@
               min="1"
               max="20"
               step="1"
-              [(ngModel)]="libre.clasesSolicitadas"
+              [(ngModel)]="alumnoLibre.datos.clasesSolicitadas"
               required
             />
             <span class="ayuda-campo"
-              >{{ libre.clasesSolicitadas * 2 || 0 }} h en total (2 h por clase). Esta es la primera;
+              >{{ alumnoLibre.datos.clasesSolicitadas * 2 || 0 }} h en total (2 h por clase). Esta es la primera;
               las demás se agendan después escribiendo el mismo celular.</span
             >
           </label>

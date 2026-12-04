@@ -1,193 +1,49 @@
-import { guardarEvaluacion } from '../evaluaciones/guardar-evaluacion';
-import type { JwtPayload } from '../common/jwt-payload.interface';
-import { inscripcionParaClase } from './inscripcion-clase';
-import {
-  buscarAlumnoLibre,
-  solicitudAbierta,
-  solicitudParaClase,
-  validarCupoSolicitud,
-} from './solicitud-libre';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoClase, Prisma } from '@prisma/client';
+import { EstadoClase } from '@prisma/client';
+import type { JwtPayload } from '../common/jwt-payload.interface';
+import { guardarEvaluacion } from '../evaluaciones/guardar-evaluacion';
 import { PrismaService } from '../prisma/prisma.service';
+import { INCLUDE_RELACIONES } from './clase-relaciones';
+import {
+  calcularHorasDisponibles,
+  elegirInstructorLibre,
+  horasLibresDelDia,
+  huecosDelDia,
+  validarSinTraslape,
+} from './disponibilidad';
+import { AgendarRapidoDto } from './dto/agendar-rapido.dto';
 import { CreateClaseDto } from './dto/create-clase.dto';
 import { UpdateClaseDto } from './dto/update-clase.dto';
-import { AgendarRapidoDto } from './dto/agendar-rapido.dto';
+import {
+  DURACION_BLOQUE_MINUTOS,
+  rechazarSiEsPasado,
+  validarHorarioLaboral,
+} from './horario-laboral';
+import {
+  finalizarInscripcionSiCompleta,
+  inscripcionParaClase,
+} from './inscripcion-clase';
+import { numerarClases } from './numerar-clases';
+import {
+  buscarAlumnoLibre,
+  solicitudAbierta,
+  solicitudParaClase,
+  validarCupoSolicitud,
+} from './solicitud-libre';
 
-// Horario laboral: de 05:00 a 22:00, con un refrigerio fijo de 1 a 2pm. Toda clase dura 2 horas
-// exactas, así que las horas de inicio válidas son cada hora en punto dentro de esa ventana que
-// no haga que la clase se cruce con el refrigerio — se generan en vez de listarse a mano para que
-// HORA_APERTURA/HORA_CIERRE/ALMUERZO_* sigan siendo la única fuente de verdad.
-const HORA_APERTURA = 5; // 05:00
-const HORA_CIERRE = 22; // 22:00
-const ALMUERZO_INICIO = 13; // 1:00pm
-const ALMUERZO_FIN = 14; // 2:00pm
-const DURACION_BLOQUE_MINUTOS = 120;
-const DURACION_BLOQUE_HORAS = DURACION_BLOQUE_MINUTOS / 60;
-
-function generarHorasInicioValidas(): number[] {
-  const horas: number[] = [];
-  for (
-    let hora = HORA_APERTURA;
-    hora + DURACION_BLOQUE_HORAS <= HORA_CIERRE;
-    hora++
-  ) {
-    const finBloque = hora + DURACION_BLOQUE_HORAS;
-    const cruzaRefrigerio = hora < ALMUERZO_FIN && finBloque > ALMUERZO_INICIO;
-    if (!cruzaRefrigerio) horas.push(hora);
-  }
-  return horas;
-}
-
-const HORAS_INICIO_VALIDAS = generarHorasInicioValidas();
-
-function formatoHora24(hora: number): string {
-  return `${String(hora).padStart(2, '0')}:00`;
-}
-
-const INCLUDE_RELACIONES = {
-  inscripcion: {
-    select: {
-      id: true,
-      nombrePlan: true,
-      horasViaPublica: true,
-      horasCircuito: true,
-    },
-  },
-  alumno: { select: { id: true, nombre: true, tipo: true, telefono: true } },
-  solicitudLibre: { select: { id: true, clasesSolicitadas: true } },
-  instructor: { select: { id: true, nombre: true } },
-  vehiculo: { select: { id: true, placa: true } },
-  // Para que ClaseFormModal pueda prellenar nivel/observaciones al reabrir una clase que ya
-  // tiene evaluación (p. ej. un admin corrigiéndola desde Horarios, no solo el instructor).
-  evaluacion: {
-    select: {
-      nivel: true,
-      observaciones: true,
-      logros: true,
-      porMejorar: true,
-      proximaClase: true,
-    },
-  },
-} satisfies Prisma.ClaseInclude;
-
-function seTraslapan(
-  aInicio: Date,
-  aFin: Date,
-  bInicio: Date,
-  bFin: Date,
-): boolean {
-  return aInicio < bFin && aFin > bInicio;
-}
-
-function inicioDeSemana(fecha: Date): Date {
-  const d = new Date(fecha);
-  d.setHours(0, 0, 0, 0);
-  const dia = d.getDay();
-  const diff = d.getDate() - dia + (dia === 0 ? -6 : 1); // lunes de esta semana
-  d.setDate(diff);
-  return d;
-}
-
+/**
+ * Agenda de clases. Las reglas de horario viven en horario-laboral.ts, las consultas de
+ * disponibilidad en disponibilidad.ts y la reserva de horas en inscripcion-clase.ts /
+ * solicitud-libre.ts; aquí se orquestan dentro de las transacciones.
+ */
 @Injectable()
 export class HorariosService {
   constructor(private prisma: PrismaService) {}
-
-  /**
-   * Valida que la clase empiece en punto dentro del horario laboral (05:00–22:00, sin cruzar el
-   * refrigerio de 1-2pm) y dure exactamente 2 horas — no hay bloques fijos predefinidos, cualquier
-   * hora en punto de HORAS_INICIO_VALIDAS sirve. La academia trabaja los 7 días de la semana,
-   * domingo incluido.
-   */
-  private validarHorarioLaboral(horaInicio: Date, horaFin: Date) {
-    if (horaInicio >= horaFin) {
-      throw new BadRequestException('horaInicio debe ser antes que horaFin');
-    }
-    const duracionMinutos = (horaFin.getTime() - horaInicio.getTime()) / 60000;
-    const esHoraValida =
-      horaInicio.getMinutes() === 0 &&
-      HORAS_INICIO_VALIDAS.includes(horaInicio.getHours());
-    if (!esHoraValida || duracionMinutos !== DURACION_BLOQUE_MINUTOS) {
-      throw new BadRequestException(
-        `Las clases duran 2 horas fijas y se agendan en punto, entre las ${formatoHora24(HORA_APERTURA)} y las ` +
-          `${formatoHora24(HORA_CIERRE)}, sin cruzar el refrigerio (${formatoHora24(ALMUERZO_INICIO)} a ${formatoHora24(ALMUERZO_FIN)}). ` +
-          `Horas de inicio válidas: ${HORAS_INICIO_VALIDAS.map(formatoHora24).join(', ')}`,
-      );
-    }
-  }
-
-  /**
-   * Rechaza agendar/mover una clase a un horario que ya pasó. Mismo criterio que
-   * huecosDisponibles (ver "ahora" más abajo): se compara contra la hora actual real, no solo
-   * la fecha, para no dejar agendar una clase a las 9am si ya son las 10am de hoy.
-   * No se mete dentro de validarHorarioLaboral porque esa se corre también al reenviar sin
-   * cambios el horario de una clase existente al editar otros campos (notas, instructor) —
-   * y una clase ya pasada debe poder seguir editándose mientras no se la reprograme.
-   */
-  private rechazarSiEsPasado(horaInicio: Date) {
-    if (horaInicio < new Date()) {
-      throw new BadRequestException(
-        'No se pueden programar clases en una fecha u hora que ya pasó',
-      );
-    }
-  }
-
-  /** Revisa que instructor/vehículo/alumno no tengan ya una clase que se traslape con el rango dado. */
-  private async validarSinTraslape(
-    params: {
-      instructorId: string;
-      vehiculoId?: string;
-      alumnoId?: string; // ausente para un alumno libre nuevo: todavía no tiene clases
-      horaInicio: Date;
-      horaFin: Date;
-    },
-    excluirClaseId?: string,
-  ) {
-    const overlapWhere = (
-      campo: 'instructorId' | 'vehiculoId' | 'alumnoId',
-      valor: string,
-    ) => ({
-      [campo]: valor,
-      estado: { not: EstadoClase.CANCELADA },
-      ...(excluirClaseId ? { id: { not: excluirClaseId } } : {}),
-      horaInicio: { lt: params.horaFin },
-      horaFin: { gt: params.horaInicio },
-    });
-
-    const [chocaInstructor, chocaAlumno, chocaVehiculo] = await Promise.all([
-      this.prisma.clase.findFirst({
-        where: overlapWhere('instructorId', params.instructorId),
-      }),
-      params.alumnoId
-        ? this.prisma.clase.findFirst({
-            where: overlapWhere('alumnoId', params.alumnoId),
-          })
-        : Promise.resolve(null),
-      params.vehiculoId
-        ? this.prisma.clase.findFirst({
-            where: overlapWhere('vehiculoId', params.vehiculoId),
-          })
-        : Promise.resolve(null),
-    ]);
-
-    if (chocaInstructor)
-      throw new BadRequestException(
-        'El instructor ya tiene una clase en ese horario',
-      );
-    if (chocaAlumno)
-      throw new BadRequestException(
-        'El alumno ya tiene una clase en ese horario',
-      );
-    if (chocaVehiculo)
-      throw new BadRequestException(
-        'El vehículo ya está asignado en ese horario',
-      );
-  }
 
   async create(dto: CreateClaseDto) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
@@ -199,8 +55,8 @@ export class HorariosService {
     const horaInicio = new Date(dto.horaInicio);
     const horaFin = new Date(dto.horaFin);
 
-    this.validarHorarioLaboral(horaInicio, horaFin);
-    this.rechazarSiEsPasado(horaInicio);
+    validarHorarioLaboral(horaInicio, horaFin);
+    rechazarSiEsPasado(horaInicio);
 
     // Un alumno libre que vuelve (mismo celular) también tiene que pasar el control de traslape.
     const alumnoId = dto.alumnoLibre
@@ -212,7 +68,7 @@ export class HorariosService {
           )
         )?.id
       : dto.alumnoId;
-    await this.validarSinTraslape({
+    await validarSinTraslape(this.prisma, {
       instructorId: dto.instructorId,
       vehiculoId: dto.vehiculoId,
       alumnoId,
@@ -270,48 +126,10 @@ export class HorariosService {
   }
 
   /**
-   * Horas contratadas (suma de planes de inscripciones activas) vs. horas ya usadas
-   * (clases COMPLETADA + PROGRAMADA, para no dejar agendar más de lo contratado).
-   */
-  private async calcularHorasDisponibles(
-    alumnoId: string,
-  ): Promise<{ contratadas: number; disponibles: number }> {
-    const [inscripcionesActivas, clasesDelAlumno] = await Promise.all([
-      this.prisma.inscripcion.findMany({
-        where: { alumnoId, activo: true },
-        select: {
-          horasViaPublica: true,
-          horasCircuito: true,
-        },
-      }),
-      this.prisma.clase.findMany({
-        where: {
-          alumnoId,
-          estado: { in: [EstadoClase.COMPLETADA, EstadoClase.PROGRAMADA] },
-          inscripcion: { estado: 'ACTIVA', activo: true },
-        },
-        select: { horaInicio: true, horaFin: true },
-      }),
-    ]);
-
-    const contratadas = inscripcionesActivas.reduce(
-      (acc, i) => acc + i.horasViaPublica + i.horasCircuito,
-      0,
-    );
-    const minutosUsados = clasesDelAlumno.reduce(
-      (acc, c) => acc + (c.horaFin.getTime() - c.horaInicio.getTime()) / 60000,
-      0,
-    );
-    return { contratadas, disponibles: contratadas - minutosUsados / 60 };
-  }
-
-  /**
-   * De las horas de inicio válidas (HORAS_INICIO_VALIDAS, cada hora en punto del horario laboral
-   * que no cruce el refrigerio), las que están libres para un alumno en un día dado: el alumno no
-   * debe tener clase ya en ese horario, y debe existir al menos un instructor sin choque. Pensado
-   * para agendar desde la ficha del alumno ("dame el próximo hueco de 2 horas"). `duracionMinutos`
-   * se mantiene por compatibilidad del endpoint, pero como toda clase dura 2 horas fijas cualquier
-   * valor que no sea 120 no tiene huecos que ofrecer.
+   * Bloques de 2 horas libres para un alumno en un día dado (alumno sin clase en ese horario y al
+   * menos un instructor sin choque). Pensado para agendar desde la ficha del alumno ("dame el
+   * próximo hueco de 2 horas"). `duracionMinutos` se mantiene por compatibilidad del endpoint,
+   * pero como toda clase dura 2 horas fijas cualquier valor que no sea 120 no tiene huecos.
    */
   async huecosDisponibles(
     academiaId: string,
@@ -321,68 +139,13 @@ export class HorariosService {
   ) {
     if (duracionMinutos !== DURACION_BLOQUE_MINUTOS) return [];
 
-    const { disponibles } = await this.calcularHorasDisponibles(alumnoId);
+    const { disponibles } = await calcularHorasDisponibles(
+      this.prisma,
+      alumnoId,
+    );
     if (disponibles < duracionMinutos / 60) return []; // sin plan vigente u horas agotadas
 
-    const inicioDia = new Date(fecha);
-    inicioDia.setHours(0, 0, 0, 0);
-    const finDia = new Date(inicioDia);
-    finDia.setDate(finDia.getDate() + 1);
-
-    const [clasesDelDia, instructores] = await Promise.all([
-      this.prisma.clase.findMany({
-        where: {
-          academiaId,
-          horaInicio: { gte: inicioDia, lt: finDia },
-          estado: { not: EstadoClase.CANCELADA },
-        },
-        select: {
-          instructorId: true,
-          alumnoId: true,
-          horaInicio: true,
-          horaFin: true,
-        },
-      }),
-      this.prisma.instructor.findMany({
-        where: { academiaId, activo: true },
-        select: { id: true },
-      }),
-    ]);
-
-    const ahora = new Date();
-    const huecos: {
-      horaInicio: Date;
-      horaFin: Date;
-      instructoresDisponibles: number;
-    }[] = [];
-
-    for (const hora of HORAS_INICIO_VALIDAS) {
-      const horaInicio = new Date(inicioDia);
-      horaInicio.setHours(hora, 0, 0, 0);
-      const horaFin = new Date(horaInicio.getTime() + duracionMinutos * 60000);
-      if (horaInicio < ahora) continue; // no ofrecer horarios que ya pasaron
-
-      const alumnoOcupado = clasesDelDia.some(
-        (c) =>
-          c.alumnoId === alumnoId &&
-          seTraslapan(horaInicio, horaFin, c.horaInicio, c.horaFin),
-      );
-      if (alumnoOcupado) continue;
-
-      const instructoresDisponibles = instructores.filter(
-        (i) =>
-          !clasesDelDia.some(
-            (c) =>
-              c.instructorId === i.id &&
-              seTraslapan(horaInicio, horaFin, c.horaInicio, c.horaFin),
-          ),
-      ).length;
-      if (instructoresDisponibles === 0) continue;
-
-      huecos.push({ horaInicio, horaFin, instructoresDisponibles });
-    }
-
-    return huecos;
+    return huecosDelDia(this.prisma, academiaId, alumnoId, fecha);
   }
 
   /**
@@ -393,10 +156,11 @@ export class HorariosService {
   async agendarRapido(academiaId: string, dto: AgendarRapidoDto) {
     const horaInicio = new Date(dto.horaInicio);
     const horaFin = new Date(dto.horaFin);
-    this.validarHorarioLaboral(horaInicio, horaFin);
-    this.rechazarSiEsPasado(horaInicio);
+    validarHorarioLaboral(horaInicio, horaFin);
+    rechazarSiEsPasado(horaInicio);
 
-    const { contratadas, disponibles } = await this.calcularHorasDisponibles(
+    const { contratadas, disponibles } = await calcularHorasDisponibles(
+      this.prisma,
       dto.alumnoId,
     );
     if (contratadas === 0) {
@@ -426,53 +190,12 @@ export class HorariosService {
         'El alumno ya tiene una clase en ese horario',
       );
 
-    const instructores = await this.prisma.instructor.findMany({
-      where: { academiaId, activo: true },
-    });
-    if (instructores.length === 0)
-      throw new BadRequestException(
-        'No hay instructores activos en esta academia',
-      );
-
-    const ocupados = await this.prisma.clase.findMany({
-      where: {
-        instructorId: { in: instructores.map((i) => i.id) },
-        estado: { not: EstadoClase.CANCELADA },
-        horaInicio: { lt: horaFin },
-        horaFin: { gt: horaInicio },
-      },
-      select: { instructorId: true },
-    });
-    const ocupadosIds = new Set(ocupados.map((o) => o.instructorId));
-    const libres = instructores.filter((i) => !ocupadosIds.has(i.id));
-    if (libres.length === 0)
-      throw new BadRequestException(
-        'No hay instructores disponibles en ese horario',
-      );
-
-    // Balanceo: prioriza al instructor con menos clases (no canceladas) esta semana
-    const lunes = inicioDeSemana(horaInicio);
-    const lunesSiguiente = new Date(lunes);
-    lunesSiguiente.setDate(lunesSiguiente.getDate() + 7);
-
-    const cargaSemana = await this.prisma.clase.groupBy({
-      by: ['instructorId'],
-      where: {
-        instructorId: { in: libres.map((i) => i.id) },
-        estado: { not: EstadoClase.CANCELADA },
-        horaInicio: { gte: lunes, lt: lunesSiguiente },
-      },
-      _count: { _all: true },
-    });
-    const cargaPorInstructor = new Map(
-      cargaSemana.map((c) => [c.instructorId, c._count._all]),
+    const instructorElegido = await elegirInstructorLibre(
+      this.prisma,
+      academiaId,
+      horaInicio,
+      horaFin,
     );
-    libres.sort(
-      (a, b) =>
-        (cargaPorInstructor.get(a.id) ?? 0) -
-        (cargaPorInstructor.get(b.id) ?? 0),
-    );
-    const instructorElegido = libres[0];
 
     return this.prisma.$transaction(async (tx) => {
       const inscripcionId = await inscripcionParaClase(tx, {
@@ -514,73 +237,7 @@ export class HorariosService {
       include: INCLUDE_RELACIONES,
       orderBy: { horaInicio: 'asc' },
     });
-    return this.numerarClases(clases);
-  }
-
-  /**
-   * Agrega a cada clase su posición dentro de su plan o pedido libre ("clase 3 de 5"), para la
-   * etiqueta del calendario. El total es lo contratado en clases de 2h (horas del plan / 2) o las
-   * clases que pidió el alumno libre; la posición cuenta solo las PROGRAMADA/COMPLETADA (las que
-   * ocupan horas, mismo criterio que inscripcionParaClase/validarCupoSolicitud) en orden de fecha,
-   * mirando todas las clases del plan y no solo las de la semana pedida. Canceladas / no asistió,
-   * o clases históricas sin plan, quedan sin número (null).
-   */
-  private async numerarClases<
-    T extends {
-      id: string;
-      estado: EstadoClase;
-      inscripcionId: string | null;
-      solicitudLibreId: string | null;
-      inscripcion: { horasViaPublica: number; horasCircuito: number } | null;
-      solicitudLibre: { clasesSolicitadas: number } | null;
-    },
-  >(clases: T[]) {
-    const inscripcionIds = [
-      ...new Set(clases.map((c) => c.inscripcionId).filter((x) => x !== null)),
-    ];
-    const solicitudIds = [
-      ...new Set(
-        clases.map((c) => c.solicitudLibreId).filter((x) => x !== null),
-      ),
-    ];
-    const sinNumero = { numeroClase: null, totalClases: null };
-    if (!inscripcionIds.length && !solicitudIds.length)
-      return clases.map((c) => ({ ...c, ...sinNumero }));
-
-    const todas = await this.prisma.clase.findMany({
-      where: {
-        estado: { in: [EstadoClase.PROGRAMADA, EstadoClase.COMPLETADA] },
-        OR: [
-          { inscripcionId: { in: inscripcionIds } },
-          { solicitudLibreId: { in: solicitudIds } },
-        ],
-      },
-      select: { id: true, inscripcionId: true, solicitudLibreId: true },
-      orderBy: [{ horaInicio: 'asc' }, { id: 'asc' }],
-    });
-    const posicion = new Map<string, number>();
-    const vistasPorGrupo = new Map<string, number>();
-    for (const c of todas) {
-      const grupo = c.inscripcionId ?? `libre:${c.solicitudLibreId}`;
-      const n = (vistasPorGrupo.get(grupo) ?? 0) + 1;
-      vistasPorGrupo.set(grupo, n);
-      posicion.set(c.id, n);
-    }
-
-    return clases.map((c) => {
-      const numero = posicion.get(c.id);
-      const total = c.solicitudLibre
-        ? c.solicitudLibre.clasesSolicitadas
-        : c.inscripcion
-          ? Math.ceil(
-              (c.inscripcion.horasViaPublica + c.inscripcion.horasCircuito) /
-                DURACION_BLOQUE_HORAS,
-            )
-          : null;
-      return numero && total
-        ? { ...c, numeroClase: numero, totalClases: total }
-        : { ...c, ...sinNumero };
-    });
+    return numerarClases(this.prisma, clases);
   }
 
   async findOne(id: string, academiaId: string | null) {
@@ -660,10 +317,11 @@ export class HorariosService {
           horaInicio.getTime() !== actual.horaInicio.getTime() ||
           horaFin.getTime() !== actual.horaFin.getTime();
         if (seMueveElHorario) {
-          this.validarHorarioLaboral(horaInicio, horaFin);
-          this.rechazarSiEsPasado(horaInicio);
+          validarHorarioLaboral(horaInicio, horaFin);
+          rechazarSiEsPasado(horaInicio);
         }
-        await this.validarSinTraslape(
+        await validarSinTraslape(
+          this.prisma,
           {
             instructorId: dto.instructorId ?? actual.instructorId,
             vehiculoId: dto.vehiculoId ?? actual.vehiculoId ?? undefined,
@@ -721,31 +379,8 @@ export class HorariosService {
       });
       if (evaluacion)
         await guardarEvaluacion(tx, { claseId: id, ...evaluacion }, autor);
-      if (estadoFinal === EstadoClase.COMPLETADA && actual.inscripcionId) {
-        const inscripcion = await tx.inscripcion.findUniqueOrThrow({
-          where: { id: actual.inscripcionId },
-        });
-        const clases = await tx.clase.findMany({
-          where: { inscripcionId: actual.inscripcionId },
-        });
-        const realizadas = clases
-          .filter((c) => c.estado === EstadoClase.COMPLETADA)
-          .reduce(
-            (n, c) =>
-              n + (c.horaFin.getTime() - c.horaInicio.getTime()) / 3600000,
-            0,
-          );
-        if (
-          inscripcion.estado === 'ACTIVA' &&
-          realizadas >=
-            inscripcion.horasViaPublica + inscripcion.horasCircuito &&
-          !clases.some((c) => c.estado === EstadoClase.PROGRAMADA)
-        )
-          await tx.inscripcion.update({
-            where: { id: inscripcion.id },
-            data: { estado: 'FINALIZADA', activo: false },
-          });
-      }
+      if (estadoFinal === EstadoClase.COMPLETADA && actual.inscripcionId)
+        await finalizarInscripcionSiCompleta(tx, actual.inscripcionId);
       return tx.clase.findUniqueOrThrow({
         where: { id },
         include: INCLUDE_RELACIONES,
@@ -765,59 +400,21 @@ export class HorariosService {
   /**
    * De las horas de inicio válidas, cuáles están libres el día dado para el alumno/instructor/
    * vehículo ya elegidos en el formulario de alta/edición — alimenta el <select> de horario para
-   * que ni siquiera se pueda elegir una ocupada. A diferencia de huecosDisponibles (pensado para
-   * un futuro autoservicio del alumno) aquí solo se consultan horarios. La reserva de horas del
-   * plan seleccionado se valida dentro de la transacción al guardar la clase.
-   * Una hora se excluye si CUALQUIERA de alumno/instructor/vehículo (los que se hayan pasado)
-   * ya tiene ahí una clase no cancelada. `excluirClaseId` se usa al editar, para que la clase no
-   * choque consigo misma en su propio horario actual.
+   * que ni siquiera se pueda elegir una ocupada. La reserva de horas del plan seleccionado se
+   * valida dentro de la transacción al guardar la clase.
    */
-  async bloquesLibres(
+  bloquesLibres(
     academiaId: string,
     fecha: Date,
     filtros: { alumnoId?: string; instructorId?: string; vehiculoId?: string },
     excluirClaseId?: string,
   ): Promise<number[]> {
-    const inicioDia = new Date(fecha);
-    inicioDia.setHours(0, 0, 0, 0);
-    const finDia = new Date(inicioDia);
-    finDia.setDate(finDia.getDate() + 1);
-
-    const clasesDelDia = await this.prisma.clase.findMany({
-      where: {
-        academiaId,
-        horaInicio: { gte: inicioDia, lt: finDia },
-        estado: { not: EstadoClase.CANCELADA },
-        ...(excluirClaseId ? { id: { not: excluirClaseId } } : {}),
-      },
-      select: {
-        alumnoId: true,
-        instructorId: true,
-        vehiculoId: true,
-        horaInicio: true,
-        horaFin: true,
-      },
-    });
-
-    const ahora = new Date();
-    return HORAS_INICIO_VALIDAS.filter((hora) => {
-      const horaInicio = new Date(inicioDia);
-      horaInicio.setHours(hora, 0, 0, 0);
-      if (horaInicio < ahora) return false; // no ofrecer horarios que ya pasaron
-
-      const horaFin = new Date(
-        horaInicio.getTime() + DURACION_BLOQUE_MINUTOS * 60000,
-      );
-      const ocupado = clasesDelDia.some((c) => {
-        if (!seTraslapan(horaInicio, horaFin, c.horaInicio, c.horaFin))
-          return false;
-        return (
-          (!!filtros.alumnoId && c.alumnoId === filtros.alumnoId) ||
-          (!!filtros.instructorId && c.instructorId === filtros.instructorId) ||
-          (!!filtros.vehiculoId && c.vehiculoId === filtros.vehiculoId)
-        );
-      });
-      return !ocupado;
-    });
+    return horasLibresDelDia(
+      this.prisma,
+      academiaId,
+      fecha,
+      filtros,
+      excluirClaseId,
+    );
   }
 }

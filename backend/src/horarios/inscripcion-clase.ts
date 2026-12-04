@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Prisma, TipoPractica } from '@prisma/client';
+import { EstadoClase, Prisma, TipoPractica } from '@prisma/client';
 import { bloquearInscripcion } from '../pagos/bloquear-inscripcion';
 
 /** Reserva horas dentro de la misma transacción que guarda la clase. */
@@ -71,4 +71,33 @@ export async function inscripcionParaClase(
       'No quedan suficientes horas de esta práctica en la inscripción seleccionada',
     );
   return id;
+}
+
+/**
+ * Tras completar una clase: si la inscripción ya consumió todas sus horas y no le quedan clases
+ * programadas, se marca FINALIZADA.
+ */
+export async function finalizarInscripcionSiCompleta(
+  tx: Prisma.TransactionClient,
+  inscripcionId: string,
+) {
+  const inscripcion = await tx.inscripcion.findUniqueOrThrow({
+    where: { id: inscripcionId },
+  });
+  const clases = await tx.clase.findMany({ where: { inscripcionId } });
+  const realizadas = clases
+    .filter((c) => c.estado === EstadoClase.COMPLETADA)
+    .reduce(
+      (n, c) => n + (c.horaFin.getTime() - c.horaInicio.getTime()) / 3600000,
+      0,
+    );
+  if (
+    inscripcion.estado === 'ACTIVA' &&
+    realizadas >= inscripcion.horasViaPublica + inscripcion.horasCircuito &&
+    !clases.some((c) => c.estado === EstadoClase.PROGRAMADA)
+  )
+    await tx.inscripcion.update({
+      where: { id: inscripcion.id },
+      data: { estado: 'FINALIZADA', activo: false },
+    });
 }

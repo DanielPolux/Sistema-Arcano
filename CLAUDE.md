@@ -127,7 +127,11 @@ just the schema change. The frontend's read-only reference for the fixed enums l
 Prisma schema.
 
 ### Horarios (scheduling) — the core domain logic
-`HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file.
+`HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file. It orchestrates
+transactions and delegates to plain-function modules in the same folder: `horario-laboral.ts` (hour rules:
+`HORAS_INICIO_VALIDAS`, `validarHorarioLaboral`, `rechazarSiEsPasado`), `disponibilidad.ts` (overlap checks,
+remaining hours, free slots, auto-picking an instructor), `numerar-clases.ts` ("Clase N de M"),
+`clase-relaciones.ts` (`INCLUDE_RELACIONES`), `inscripcion-clase.ts` and `solicitud-libre.ts` (hour/plan reservation).
 **Classes always last exactly 2 hours and start on the hour, any hour from 05:00 to 22:00 that doesn't
 cross the 1–2pm lunch break** — there is no fixed handful of blocks; `HORAS_INICIO_VALIDAS` is
 *generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/`HORA_CIERRE`/`ALMUERZO_INICIO`/
@@ -178,7 +182,8 @@ possible future self-service booking flow.
   hold the matching TS interfaces/enums (kept in sync with the Prisma enums by hand — there's no
   codegen). Cross-feature reusable components live in `shared/components/<name>/` (e.g.
   `ClaseFormModal` at `features/horarios/clase-form-modal/`, used by both Horarios and the alumno's
-  ficha; `BarChart` at `shared/components/bar-chart/`, an inline-SVG horizontal bar chart used by
+  ficha — its hour helpers live in `horario-clase.ts` and the "Alumno libre" lookup in
+  `buscador-alumno-libre.ts`; `BarChart` at `shared/components/bar-chart/`, an inline-SVG horizontal bar chart used by
   Dashboard's analysis panel — hand-rolled rather than a charting library, following the project's
   dataviz conventions: one hue per chart, direct value labels, hover tooltip, table-view fallback).
 - Role-based route access: `roleGuard([...roles])` in `core/guards/role.guard.ts`, applied per
