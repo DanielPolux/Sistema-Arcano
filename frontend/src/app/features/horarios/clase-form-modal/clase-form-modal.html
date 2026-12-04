@@ -16,7 +16,12 @@
 
     @if (modo === 'asistencia') {
       <!-- El instructor solo marca asistencia; no reprograma la clase -->
-      <p class="solo-lectura"><strong>Alumno:</strong> {{ clase?.alumno?.nombre }}</p>
+      <p class="solo-lectura">
+        <strong>Alumno:</strong> {{ clase?.alumno?.nombre }}
+        @if (clase?.solicitudLibre) {
+          (libre)
+        }
+      </p>
       <p class="solo-lectura">
         <strong>Horario:</strong> {{ clase?.horaInicio | date: 'short' }} –
         {{ clase?.horaFin | date: 'shortTime' }}
@@ -25,62 +30,140 @@
         <strong>Práctica:</strong> {{ tipoPracticaLabel[formData.tipoPractica] }}
       </p>
     } @else {
-      <label>
-        Alumno
-        @if (alumnoFijo) {
-          <input type="text" [value]="alumnoFijo.nombre" disabled />
-        } @else {
-          <select
-            [disabled]="modo !== 'crear'"
-            name="alumnoId"
-            [(ngModel)]="formData.alumnoId"
-            (ngModelChange)="onFiltroSlotCambiado()"
-            required
-          >
-            <option value="" disabled>Selecciona un alumno</option>
-            @for (a of alumnos(); track a.id) {
-              <option [value]="a.id">{{ a.nombre }}</option>
-            }
-          </select>
-        }
-      </label>
-
-      @if (modo === 'crear') {
-        <label
-          >Plan contratado
-          <select name="inscripcionId" [(ngModel)]="inscripcionId" required>
-            <option value="" disabled>Selecciona una inscripción</option>
-            @for (i of inscripcionesDisponibles(); track i.id) {
-              <option [value]="i.id">
-                {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }} ·
-                {{ i.horasDisponibles }}h disponibles
-              </option>
-            }
-          </select>
+      @if (modo === 'crear' && !alumnoFijo) {
+        <label class="check-libre">
+          <input
+            type="checkbox"
+            name="esLibre"
+            [(ngModel)]="esLibre"
+            (ngModelChange)="onLibreToggle()"
+          />
+          Alumno libre <span class="ayuda-campo">(sin inscripción — pide clases sueltas)</span>
         </label>
-        @if (cargaInscripciones.cargando()) {
-          <p>Cargando planes...</p>
-        }
-        @if (cargaInscripciones.error()) {
-          <p role="alert">{{ cargaInscripciones.error() }}</p>
-          <button type="button" (click)="reintentarPlanes()">Reintentar</button>
+      }
+
+      @if (esLibre) {
+        <label>
+          Alumno (solo texto)
+          <input
+            type="text"
+            name="libreNombre"
+            [(ngModel)]="libre.nombre"
+            placeholder="Nombres y apellidos"
+            required
+          />
+        </label>
+        <label>
+          Celular
+          <input
+            type="tel"
+            name="libreTelefono"
+            [(ngModel)]="libre.telefono"
+            (ngModelChange)="onTelefonoLibreCambiado()"
+            placeholder="987 654 321"
+            required
+          />
+          @if (buscandoLibre()) {
+            <span class="ayuda-campo">Buscando…</span>
+          } @else if (libreEncontrado()?.alumno; as a) {
+            <span class="ayuda-campo libre-encontrado">Ya registrado como alumno libre: {{ a.nombre }}</span>
+          }
+        </label>
+        @if (libreEncontrado()?.solicitudAbierta; as sol) {
+          <p class="aviso-libre">
+            Le quedan <strong>{{ sol.pendientes }} de {{ sol.clasesSolicitadas }}</strong> clase(s) por
+            agendar de su pedido anterior — esta clase se descuenta de ahí.
+          </p>
+        } @else {
+          <label>
+            Clases que pide
+            <input
+              type="number"
+              name="libreClases"
+              min="1"
+              max="20"
+              step="1"
+              [(ngModel)]="libre.clasesSolicitadas"
+              required
+            />
+            <span class="ayuda-campo"
+              >{{ libre.clasesSolicitadas * 2 || 0 }} h en total (2 h por clase). Esta es la primera;
+              las demás se agendan después escribiendo el mismo celular.</span
+            >
+          </label>
         }
       } @else {
-        <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
+        <label>
+          Alumno
+          @if (alumnoFijo) {
+            <input type="text" [value]="alumnoFijo.nombre" disabled />
+          } @else {
+            <select
+              [disabled]="modo !== 'crear'"
+              name="alumnoId"
+              [(ngModel)]="formData.alumnoId"
+              (ngModelChange)="onFiltroSlotCambiado()"
+              required
+            >
+              <option value="" disabled>Selecciona un alumno</option>
+              @for (a of alumnosSeleccionables(); track a.id) {
+                <option [value]="a.id">{{ a.nombre }}{{ a.tipo === 'LIBRE' ? ' (libre)' : '' }}</option>
+              }
+            </select>
+          }
+        </label>
+
+        @if (modo === 'crear') {
+          <label
+            >Plan contratado
+            <select name="inscripcionId" [(ngModel)]="inscripcionId" required>
+              <option value="" disabled>Selecciona una inscripción</option>
+              @for (i of inscripcionesDisponibles(); track i.id) {
+                <option [value]="i.id">
+                  {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }} ·
+                  {{ i.horasDisponibles }}h disponibles
+                </option>
+              }
+            </select>
+          </label>
+          @if (cargaInscripciones.cargando()) {
+            <p>Cargando planes...</p>
+          }
+          @if (cargaInscripciones.error()) {
+            <p role="alert">{{ cargaInscripciones.error() }}</p>
+            <button type="button" (click)="reintentarPlanes()">Reintentar</button>
+          }
+        } @else if (clase?.solicitudLibre; as sol) {
+          <p class="aviso-libre">
+            <strong>Alumno libre</strong>
+            @if (clase?.alumno?.telefono) {
+              · Cel. {{ clase?.alumno?.telefono }}
+            }
+            · pidió {{ sol.clasesSolicitadas }} clase(s)
+          </p>
+        } @else {
+          <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
+        }
       }
+
       <label>
         Instructor
         <select
           name="instructorId"
           [(ngModel)]="formData.instructorId"
-          (ngModelChange)="onFiltroSlotCambiado()"
+          (ngModelChange)="onInstructorCambiado()"
           required
         >
           <option value="" disabled>Selecciona un instructor</option>
-          @for (i of instructores(); track i.id) {
+          @for (i of instructoresLibres(); track i.id) {
             <option [value]="i.id">{{ i.nombre }}</option>
           }
         </select>
+        @if (instructores().length && !instructoresLibres().length) {
+          <span class="ayuda-campo aviso-ocupado">Todos los instructores están ocupados en ese horario — elige otra hora.</span>
+        } @else {
+          <span class="ayuda-campo">Solo se muestran los instructores y vehículos libres en la fecha y hora elegidas.</span>
+        }
       </label>
 
       <label>
@@ -91,7 +174,7 @@
           (ngModelChange)="onFiltroSlotCambiado()"
         >
           <option value="">Sin asignar</option>
-          @for (v of vehiculos(); track v.id) {
+          @for (v of vehiculosLibres(); track v.id) {
             <option [value]="v.id">{{ v.placa }}</option>
           }
         </select>
@@ -119,7 +202,12 @@
       </label>
       <label>
         Horario
-        <select name="horaInicio" [(ngModel)]="formData.horaInicio" required>
+        <select
+          name="horaInicio"
+          [(ngModel)]="formData.horaInicio"
+          (ngModelChange)="actualizarRecursosLibres()"
+          required
+        >
           <option [ngValue]="''" disabled>Selecciona un horario</option>
           @for (s of opcionesSlot; track s.valor) {
             <option [ngValue]="s.valor">{{ s.etiqueta }}</option>

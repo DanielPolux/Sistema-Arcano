@@ -81,6 +81,13 @@ enrollment. Hours-available logic is derived live from active `Inscripcion.plan`
 mirrored in `alumno-detalle.ts`) — there's no hours field stored directly on `Alumno`. Full schema
 in `backend/prisma/schema.prisma`.
 
+**Alumno creation lives only in Inscripciones.** The Alumnos screen is informational (list,
+filters, ficha, edit personal data) and has no "new" button on purpose. "+ Nueva inscripción"
+opens a modal with an "Alumno nuevo" / "Alumno ya registrado" toggle: "nuevo" (the default)
+posts to `POST /alumnos/con-inscripcion` (`AlumnosService.crearConInscripcion`, creates both in
+one `$transaction`), "ya registrado" posts a plain `Inscripcion`. Arriving with `?alumnoId=` or
+via "Contratar otro plan" opens it in "ya registrado" mode with that alumno preselected.
+
 **Pagos are a derived-field pattern:** `Inscripcion` → `Pago` (1:N, a ledger — monto, fecha, forma
 de pago, notas, `anulado`). `Inscripcion.estadoPago`/`fechaPago` are **not** settable through
 `CreateInscripcionDto`/`UpdateInscripcionDto` — they're written only by
@@ -93,8 +100,20 @@ add a new read path for `Inscripcion`, route it through that helper rather than 
 balance. The `RegistrarPagoModal` component (`frontend/src/app/features/pagos/`) is shared across
 Inscripciones, Pagos, and the alumno's ficha — same pattern as `ClaseFormModal` in Horarios/Alumnos.
 
+**Alumnos libres (`Alumno.tipo = LIBRE`):** people who ask for 1-2 loose classes with no
+`Inscripcion` and no payment. Created only from `ClaseFormModal`'s "Alumno libre" checkbox
+(nombre + celular + clases que pide → `CreateClaseDto.alumnoLibre`, mutually exclusive with
+`alumnoId`). Their `Clase` rows hang off a `SolicitudLibre` (`solicitudLibreId`, never together
+with `inscripcionId`), which caps how many PROGRAMADA/COMPLETADA classes it can hold — the
+lightweight analogue of an inscripción's hours. Logic lives in `horarios/solicitud-libre.ts`: the
+celular (normalized to digits, `+51` stripped) is the identity key, so a returning libre reuses
+the same `Alumno` and its open solicitud; a fully used solicitud means the next class opens a new
+one. One class is scheduled at a time (user's choice), never a batch. Creating an `Inscripcion`
+for a libre flips them to `REGULAR`. `AlumnosService.conEstado` derives their ACTIVO/INACTIVO from
+pending/programmed libre classes, and the Dashboard's `alumnosActivos` counts only `REGULAR`.
+
 **Enum vs. editable catalog:** `Rol`, `EstadoClase`, `EstadoPago`, `TipoPractica`,
-`NivelEvaluacion` are plain Prisma enums, fixed on purpose — business logic branches directly on
+`NivelEvaluacion`, `TipoAlumno` are plain Prisma enums, fixed on purpose — business logic branches directly on
 their values throughout `HorariosService`, `EvaluacionesService`, `ReportesService`, etc., so
 making them admin-editable would risk breaking scheduling/reporting. `CategoriaLicencia` and
 `FormaPago` are the opposite: real per-academia models (`backend/src/catalogos/`), because they're

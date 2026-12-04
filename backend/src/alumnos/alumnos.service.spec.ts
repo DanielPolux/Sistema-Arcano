@@ -19,6 +19,7 @@ describe('Consistencia de alumnos', () => {
         create: jest.fn(),
       },
       clase: { findMany: jest.fn().mockResolvedValue([]) },
+      solicitudLibre: { findMany: jest.fn().mockResolvedValue([]) },
       plan: {
         findUnique: jest
           .fn()
@@ -60,6 +61,32 @@ describe('Consistencia de alumnos', () => {
       horasRealizadas: 2,
       horasDisponibles: 12,
       estado: 'ACTIVO',
+    });
+  });
+  it('un alumno libre está activo mientras le queden clases pedidas o tenga una programada', async () => {
+    const { prisma, service } = setup();
+    prisma.alumno.findMany.mockResolvedValue([{ ...alumno, tipo: 'LIBRE' }]);
+    // Pidió 2: una completada → le queda 1 por agendar.
+    prisma.solicitudLibre.findMany.mockResolvedValue([
+      {
+        alumnoId: 'a',
+        clasesSolicitadas: 2,
+        clases: [{ estado: 'COMPLETADA' }, { estado: 'CANCELADA' }],
+      },
+    ]);
+    expect((await service.findAll('academia'))[0]).toMatchObject({
+      estado: 'ACTIVO',
+      clasesLibresPendientes: 1,
+      horasContratadas: 0,
+    });
+
+    // Pidió 1 y ya la dictó: nada pendiente ni programado → inactivo.
+    prisma.solicitudLibre.findMany.mockResolvedValue([
+      { alumnoId: 'a', clasesSolicitadas: 1, clases: [{ estado: 'COMPLETADA' }] },
+    ]);
+    expect((await service.findAll('academia'))[0]).toMatchObject({
+      estado: 'INACTIVO',
+      clasesLibresPendientes: 0,
     });
   });
   it('borra campos opcionales con null y conserva los omitidos', async () => {

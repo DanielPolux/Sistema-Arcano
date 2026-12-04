@@ -21,8 +21,8 @@ export class AlumnosService {
     return this.http.post<Alumno>(this.base, dto);
   }
 
-  // Registro combinado del modal "+ Nuevo alumno": crea el alumno y, si se completó la sección
-  // de curso, su primera inscripción, en un solo paso.
+  // Registro combinado (Inscripciones → "+ Nueva inscripción" → "Alumno nuevo"): crea el alumno
+  // y su primera inscripción en un solo paso, transaccional.
   crearConInscripcion(dto: CreateAlumnoConInscripcion) {
     return this.http.post<AlumnoConInscripcion>(`${this.base}/con-inscripcion`, dto);
   }

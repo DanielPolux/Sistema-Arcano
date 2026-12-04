@@ -34,7 +34,8 @@ export class ReportesService {
 
     const [alumnosActivos, instructoresActivos, clasesHoy, clasesSemana, inscripcionesActivas, clasesDelMes] =
       await Promise.all([
-        this.prisma.alumno.count({ where: { ...where, activo: true } }),
+        // Solo alumnos matriculados: los LIBRE (clases sueltas, sin plan) no cuentan como activos.
+        this.prisma.alumno.count({ where: { ...where, activo: true, tipo: 'REGULAR' } }),
         this.prisma.instructor.count({ where: { ...where, activo: true } }),
         this.prisma.clase.count({ where: { ...where, horaInicio: { gte: hoy, lt: manana } } }),
         this.prisma.clase.count({ where: { ...where, horaInicio: { gte: lunesEstaSemana, lt: lunesProxSemana } } }),

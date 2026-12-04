@@ -2,7 +2,13 @@ import { CreateEvaluacion } from '../models/evaluacion.model';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { AgendarRapido, Clase, CreateClase, HuecoLibre } from '../models/clase.model';
+import {
+  AgendarRapido,
+  AlumnoLibreEncontrado,
+  Clase,
+  CreateClase,
+  HuecoLibre,
+} from '../models/clase.model';
 
 @Injectable({ providedIn: 'root' })
 export class HorariosService {
@@ -39,6 +45,26 @@ export class HorariosService {
   huecos(alumnoId: string, fecha: Date, duracionMinutos = 120) {
     return this.http.get<HuecoLibre[]>(`${this.base}/huecos`, {
       params: { alumnoId, fecha: fecha.toISOString(), duracionMinutos: String(duracionMinutos) },
+    });
+  }
+
+  /**
+   * Instructores y vehículos ya ocupados en el bloque de 2h que empieza en `horaInicio` — el
+   * formulario los oculta para ofrecer solo los libres. `excluirClaseId` al editar.
+   */
+  recursosOcupados(horaInicio: Date, excluirClaseId?: string) {
+    const params: Record<string, string> = { horaInicio: horaInicio.toISOString() };
+    if (excluirClaseId) params['excluirClaseId'] = excluirClaseId;
+    return this.http.get<{ instructorIds: string[]; vehiculoIds: string[] }>(
+      `${this.base}/recursos-ocupados`,
+      { params },
+    );
+  }
+
+  /** Alumno libre ya registrado con ese celular (y su pedido abierto), si existe. */
+  buscarAlumnoLibre(telefono: string) {
+    return this.http.get<AlumnoLibreEncontrado>(`${this.base}/alumno-libre`, {
+      params: { telefono },
     });
   }
 

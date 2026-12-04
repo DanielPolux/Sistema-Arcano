@@ -180,6 +180,12 @@ export class InscripcionesService {
       },
       include: INCLUDE_RELACIONES,
     });
+    // Un alumno LIBRE (clases sueltas desde Horarios) que contrata un plan pasa a ser REGULAR;
+    // conserva su historial de clases libres.
+    await this.prisma.alumno.updateMany({
+      where: { id: dto.alumnoId, tipo: 'LIBRE' },
+      data: { tipo: 'REGULAR' },
+    });
     return (await this.conSaldos([inscripcion]))[0];
   }
 

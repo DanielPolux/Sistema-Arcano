@@ -20,7 +20,18 @@
       </button>
     </header>
 
-    @if (inscripcionesActivas().length && !puedeAgendar()) {
+    @if (a.tipo === 'LIBRE' && !inscripcionesActivas().length) {
+      <p class="aviso">
+        <strong>Alumno libre</strong> — pide clases sueltas, sin inscripción ni cobro.
+        @if (a.clasesLibresPendientes) {
+          Le quedan {{ a.clasesLibresPendientes }} clase(s) por agendar: se agendan desde Horarios,
+          marcando "Alumno libre" y escribiendo su celular.
+        } @else {
+          Para otra clase suelta, agéndala desde Horarios con "Alumno libre" y su celular.
+        }
+        Si decide matricularse, usa "Contratar otro plan".
+      </p>
+    } @else if (inscripcionesActivas().length && !puedeAgendar()) {
       <p class="aviso">
         Sin horas disponibles en el plan contratado — no se puede agendar una clase nueva.
       </p>

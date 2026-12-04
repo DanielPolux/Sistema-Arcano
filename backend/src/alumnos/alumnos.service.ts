@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Alumno, EstadoClase } from '@prisma/client';
+import { Alumno, EstadoClase, TipoAlumno } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAlumnoDto } from './dto/create-alumno.dto';
 import { UpdateAlumnoDto } from './dto/update-alumno.dto';
@@ -25,6 +25,9 @@ export class AlumnosService {
    * plan). No se guarda en la tabla — se recalcula en cada lectura a partir de Inscripcion/Clase,
    * mismo espíritu que el resto de los campos derivados del sistema (ver saldoPendiente en
    * InscripcionesService.conSaldos).
+   *
+   * Alumnos LIBRE (sin inscripción, ver horarios/solicitud-libre.ts): ACTIVO mientras tengan una
+   * clase PROGRAMADA o clases pedidas todavía sin agendar; sus horas de plan son siempre 0.
    */
   private async conEstado<T extends Alumno>(
     alumnos: T[],
@@ -35,12 +38,13 @@ export class AlumnosService {
       horasComprometidas: number;
       horasRealizadas: number;
       horasDisponibles: number;
+      clasesLibresPendientes: number;
     })[]
   > {
     if (alumnos.length === 0) return [];
     const alumnoIds = alumnos.map((a) => a.id);
 
-    const [inscripcionesActivas, clases] = await Promise.all([
+    const [inscripcionesActivas, clases, solicitudesLibres] = await Promise.all([
       this.prisma.inscripcion.findMany({
         where: { alumnoId: { in: alumnoIds }, activo: true },
         select: {
@@ -62,7 +66,33 @@ export class AlumnosService {
           estado: true,
         },
       }),
+      this.prisma.solicitudLibre.findMany({
+        where: { alumnoId: { in: alumnoIds } },
+        select: {
+          alumnoId: true,
+          clasesSolicitadas: true,
+          clases: { select: { estado: true } },
+        },
+      }),
     ]);
+
+    // Por alumno libre: clases pedidas aún sin agendar, y si tiene alguna programada.
+    const pendientesLibres = new Map<string, number>();
+    const conClaseProgramada = new Set<string>();
+    for (const s of solicitudesLibres) {
+      const usadas = s.clases.filter(
+        (c) =>
+          c.estado === EstadoClase.PROGRAMADA ||
+          c.estado === EstadoClase.COMPLETADA,
+      ).length;
+      pendientesLibres.set(
+        s.alumnoId,
+        (pendientesLibres.get(s.alumnoId) ?? 0) +
+          Math.max(0, s.clasesSolicitadas - usadas),
+      );
+      if (s.clases.some((c) => c.estado === EstadoClase.PROGRAMADA))
+        conClaseProgramada.add(s.alumnoId);
+    }
 
     const contratadasPorAlumno = new Map<string, number>();
     for (const i of inscripcionesActivas) {
@@ -91,8 +121,15 @@ export class AlumnosService {
     return alumnos.map((a) => {
       const contratadas = contratadasPorAlumno.get(a.id) ?? 0;
       const disponibles = contratadas - (usadasPorAlumno.get(a.id) ?? 0);
+      const pendientes = pendientesLibres.get(a.id) ?? 0;
       const estado: EstadoAlumno =
-        contratadas > 0 && disponibles > 0 ? 'ACTIVO' : 'INACTIVO';
+        a.tipo === TipoAlumno.LIBRE
+          ? pendientes > 0 || conClaseProgramada.has(a.id)
+            ? 'ACTIVO'
+            : 'INACTIVO'
+          : contratadas > 0 && disponibles > 0
+            ? 'ACTIVO'
+            : 'INACTIVO';
       return {
         ...a,
         estado,
@@ -100,6 +137,7 @@ export class AlumnosService {
         horasComprometidas: usadasPorAlumno.get(a.id) ?? 0,
         horasRealizadas: realizadasPorAlumno.get(a.id) ?? 0,
         horasDisponibles: Math.max(0, disponibles),
+        clasesLibresPendientes: pendientes,
       };
     });
   }

@@ -1,3 +1,4 @@
+import { Subscription } from 'rxjs';
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { Inscripcion } from '../../../core/models/inscripcion.model';
 import { CargaLista } from '../../../shared/utils/carga-lista';
@@ -12,6 +13,8 @@ import { InstructoresService } from '../../../core/services/instructores.service
 import { VehiculosService } from '../../../core/services/vehiculos.service';
 import { EvaluacionesService } from '../../../core/services/evaluaciones.service';
 import {
+  AlumnoLibreDatos,
+  AlumnoLibreEncontrado,
   Clase,
   EstadoClase,
   TIPO_PRACTICA_LABEL,
@@ -126,6 +129,84 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   private ultimoAlumno = '';
   ngOnDestroy() {
     this.cargaInscripciones.destruir();
+    clearTimeout(this.temporizadorBusquedaLibre);
+    this.peticionRecursos?.unsubscribe();
+  }
+
+  // --- Alumno libre (solo al crear, y no desde la ficha de un alumno) ---------------------------
+  // Persona que pide 1-2 clases sueltas sin inscribirse: se escribe nombre + celular en vez de
+  // elegirla de la lista, y la clase no descuenta de un plan sino de las clases que pidió (ver
+  // backend horarios/solicitud-libre.ts). El celular la identifica si vuelve.
+  esLibre = false;
+  libre: AlumnoLibreDatos = { nombre: '', telefono: '', clasesSolicitadas: 1 };
+  // Resultado de buscar el celular: si ya existe ese alumno libre, y si le quedan clases por
+  // agendar de un pedido anterior (en ese caso esta clase se descuenta de ahí).
+  libreEncontrado = signal<AlumnoLibreEncontrado | null>(null);
+  buscandoLibre = signal(false);
+  private temporizadorBusquedaLibre?: ReturnType<typeof setTimeout>;
+  private nombreAutocompletado = '';
+
+  // En la lista para elegir solo van los alumnos inscritos: a un alumno libre se lo agenda con el
+  // check (por su celular), ya que no tiene plan del cual descontar la clase.
+  alumnosSeleccionables() {
+    return this.modo === 'crear'
+      ? this.alumnos().filter((a) => a.tipo !== 'LIBRE')
+      : this.alumnos();
+  }
+
+  onLibreToggle() {
+    this.error.set(null);
+    this.formData.alumnoId = '';
+    this.inscripcionId = '';
+    this.ultimoAlumno = '';
+    this.libre = { nombre: '', telefono: '', clasesSolicitadas: 1 };
+    this.libreEncontrado.set(null);
+    this.actualizarSlotsLibres();
+  }
+
+  onTelefonoLibreCambiado() {
+    clearTimeout(this.temporizadorBusquedaLibre);
+    const digitos = this.libre.telefono.replace(/\D/g, '');
+    if (digitos.length < 6) {
+      this.limpiarLibreEncontrado();
+      return;
+    }
+    // Espera a que se termine de escribir en vez de consultar en cada tecla.
+    this.temporizadorBusquedaLibre = setTimeout(() => {
+      this.buscandoLibre.set(true);
+      this.horariosService.buscarAlumnoLibre(this.libre.telefono).subscribe({
+        next: (r) => {
+          this.buscandoLibre.set(false);
+          this.libreEncontrado.set(r);
+          // Se completa el nombre con el registrado, salvo que ya se haya escrito otro a mano.
+          if (r.alumno && (!this.libre.nombre.trim() || this.libre.nombre === this.nombreAutocompletado)) {
+            this.libre.nombre = r.alumno.nombre;
+            this.nombreAutocompletado = r.alumno.nombre;
+          }
+          this.actualizarSlotsLibres();
+        },
+        // Si falla la búsqueda no se bloquea nada: el backend igual lo reconoce al guardar.
+        error: () => {
+          this.buscandoLibre.set(false);
+          this.libreEncontrado.set(null);
+        },
+      });
+    }, 400);
+  }
+
+  private limpiarLibreEncontrado() {
+    if (this.libre.nombre === this.nombreAutocompletado) this.libre.nombre = '';
+    this.nombreAutocompletado = '';
+    if (this.libreEncontrado()) {
+      this.libreEncontrado.set(null);
+      this.actualizarSlotsLibres();
+    }
+  }
+
+  /** Alumno cuyas clases cuentan como choque al filtrar horarios libres. */
+  private alumnoIdParaSlots(): string | undefined {
+    if (this.esLibre) return this.libreEncontrado()?.alumno?.id;
+    return this.formData.alumnoId || undefined;
   }
   reintentarPlanes() {
     this.ultimoAlumno = '';
@@ -174,6 +255,24 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   instructores = signal<Instructor[]>([]);
   vehiculos = signal<Vehiculo[]>([]);
 
+  // Instructores/vehículos ya ocupados en la fecha+hora elegidas (ver actualizarRecursosLibres).
+  // null = sin horario elegido todavía, o falló la consulta: se muestran todos (el backend igual
+  // valida el choque al guardar).
+  private ocupados = signal<{ instructores: Set<string>; vehiculos: Set<string> } | null>(null);
+  private peticionRecursos?: Subscription;
+
+  // Solo los libres en ese horario. El que ya tiene la clase al editarla nunca sale como ocupado
+  // (el backend excluye la propia clase).
+  instructoresLibres() {
+    const ocupados = this.ocupados()?.instructores;
+    return this.instructores().filter((i) => !ocupados?.has(i.id));
+  }
+
+  vehiculosLibres() {
+    const ocupados = this.ocupados()?.vehiculos;
+    return this.vehiculos().filter((v) => !ocupados?.has(v.id));
+  }
+
   // null = todavía no se consultó (o falló la consulta): no se oculta ningún bloque, el backend
   // igual valida al guardar. Una vez que responde, solo quedan seleccionables los bloques libres
   // para el alumno/instructor/vehículo ya elegidos (ver opcionesSlot).
@@ -220,15 +319,23 @@ export class ClaseFormModal implements OnInit, OnDestroy {
         };
       }
     } else {
-      const { fecha, hora } = this.horaInicioSugerida
-        ? slotDesde(this.horaInicioSugerida)
-        : proximoSlotDisponible();
+      // Una sugerida en el pasado (o sin bloques libres ya ese día) cae al próximo bloque disponible.
+      const sugerido = this.horaInicioSugerida ? slotDesde(this.horaInicioSugerida) : null;
+      const { fecha, hora } =
+        sugerido && new Date(sugerido.fecha).setHours(sugerido.hora, 0, 0, 0) > Date.now()
+          ? sugerido
+          : proximoSlotDisponible();
       this.formData = {
         ...this.formVacio(),
         alumnoId: this.alumnoFijo?.id ?? '',
         fecha: toFechaLocal(fecha),
         horaInicio: hora,
       };
+      // Desde la ficha del alumno no hay cambio de alumno que dispare la carga de sus planes.
+      if (this.alumnoFijo) {
+        this.ultimoAlumno = this.alumnoFijo.id;
+        this.cargarInscripciones(this.alumnoFijo.id);
+      }
     }
 
     this.actualizarSlotsLibres();
@@ -272,14 +379,77 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   // Se llama al abrir el formulario y cada vez que cambian fecha/alumno/instructor/vehículo (ver
   // (ngModelChange) en la plantilla) — vuelve a consultar cuáles horas siguen libres.
   onFiltroSlotCambiado() {
-    if (this.modo === 'crear' && this.formData.alumnoId !== this.ultimoAlumno) {
+    // Al crear no se acepta una fecha anterior a hoy aunque se escriba a mano (el `min` del
+    // <input type="date"> solo limita el selector): vuelve a hoy.
+    if (this.modo === 'crear' && this.formData.fecha && this.formData.fecha < this.minFecha) {
+      this.formData.fecha = this.minFecha;
+      this.error.set('No se pueden programar clases en una fecha que ya pasó.');
+    }
+    if (this.modo === 'crear' && !this.esLibre && this.formData.alumnoId !== this.ultimoAlumno) {
       this.ultimoAlumno = this.formData.alumnoId;
       this.inscripcionId = '';
-      if (this.ultimoAlumno)
-        this.cargaInscripciones.cargar(this.inscripcionesService.listar(this.ultimoAlumno));
+      if (this.ultimoAlumno) this.cargarInscripciones(this.ultimoAlumno);
       else this.cargaInscripciones.fallar('Selecciona un alumno');
     }
     this.actualizarSlotsLibres();
+  }
+
+  // Trae los planes del alumno y deja preseleccionado el que corresponde: el primero activo que
+  // todavía tenga horas disponibles (o el primero activo, si ninguno tiene). Se puede cambiar a mano.
+  private cargarInscripciones(alumnoId: string) {
+    this.cargaInscripciones.cargar(this.inscripcionesService.listar(alumnoId), () => {
+      if (this.inscripcionId || this.formData.alumnoId !== alumnoId) return;
+      const activas = this.inscripcionesDisponibles();
+      const preferida = activas.find((i) => i.horasDisponibles > 0) ?? activas[0];
+      if (preferida) this.inscripcionId = preferida.id;
+    });
+  }
+
+  // Al elegir instructor se precarga su vehículo asignado (Vehiculo.instructorId). Si no tiene uno
+  // y el que estaba elegido es de otro instructor, se limpia; si estaba uno sin asignar, se respeta.
+  onInstructorCambiado() {
+    const instructorId = this.formData.instructorId;
+    const asignado = this.vehiculosLibres().find(
+      (v) => v.activo && v.instructorId === instructorId,
+    );
+    if (asignado) {
+      this.formData.vehiculoId = asignado.id;
+    } else {
+      const actual = this.vehiculos().find((v) => v.id === this.formData.vehiculoId);
+      if (actual?.instructorId && actual.instructorId !== instructorId) this.formData.vehiculoId = '';
+    }
+    this.onFiltroSlotCambiado();
+  }
+
+  // Se llama al abrir el formulario y cada vez que cambian la fecha o la hora: vuelve a consultar
+  // qué instructores/vehículos están ocupados en ese bloque, y si el elegido quedó ocupado lo
+  // limpia (en vez de dejarlo seleccionado pero oculto del <select>).
+  actualizarRecursosLibres() {
+    this.peticionRecursos?.unsubscribe();
+    if (this.modo === 'asistencia' || !this.formData.fecha || this.formData.horaInicio === '') {
+      this.ocupados.set(null);
+      return;
+    }
+    const { horaInicio } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
+    this.peticionRecursos = this.horariosService
+      .recursosOcupados(horaInicio, this.clase?.id)
+      .subscribe({
+        next: ({ instructorIds, vehiculoIds }) => {
+          const ocupados = { instructores: new Set(instructorIds), vehiculos: new Set(vehiculoIds) };
+          this.ocupados.set(ocupados);
+          let cambio = false;
+          if (this.formData.instructorId && ocupados.instructores.has(this.formData.instructorId)) {
+            this.formData.instructorId = '';
+            cambio = true;
+          }
+          if (this.formData.vehiculoId && ocupados.vehiculos.has(this.formData.vehiculoId)) {
+            this.formData.vehiculoId = '';
+            cambio = true;
+          }
+          if (cambio) this.actualizarSlotsLibres();
+        },
+        error: () => this.ocupados.set(null),
+      });
   }
 
   private actualizarSlotsLibres() {
@@ -293,7 +463,7 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       .bloquesLibres(
         fecha,
         {
-          alumnoId: this.formData.alumnoId || undefined,
+          alumnoId: this.alumnoIdParaSlots(),
           instructorId: this.formData.instructorId || undefined,
           vehiculoId: this.formData.vehiculoId || undefined,
         },
@@ -317,6 +487,8 @@ export class ClaseFormModal implements OnInit, OnDestroy {
           if (actual !== '' && !mantenerActual && !libres.has(actual)) {
             this.formData.horaInicio = '';
           }
+          // La fecha (o el horario resultante) cambió: refresca qué instructores/vehículos quedan libres.
+          this.actualizarRecursosLibres();
         },
         // Si falla la consulta no se bloquea el formulario: se muestran todas las horas válidas y
         // el backend igual valida al guardar (ver validarSinTraslape).
@@ -358,6 +530,11 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       this.error.set('No se pueden programar clases en una fecha u hora que ya pasó.');
       return;
     }
+    if (this.modo === 'crear' && this.esLibre) {
+      this.guardarLibre(horaInicio, horaFin);
+      return;
+    }
+
     if (!this.formData.alumnoId || !this.formData.instructorId) {
       this.error.set('Selecciona alumno e instructor.');
       return;
@@ -400,6 +577,44 @@ export class ClaseFormModal implements OnInit, OnDestroy {
         })
         .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
     }
+  }
+
+  private guardarLibre(horaInicio: Date, horaFin: Date) {
+    const nombre = this.libre.nombre.trim();
+    const clases = Number(this.libre.clasesSolicitadas);
+    if (!nombre) {
+      this.error.set('Escribe el nombre del alumno libre.');
+      return;
+    }
+    if (this.libre.telefono.replace(/\D/g, '').length < 6) {
+      this.error.set('Escribe un número de celular válido.');
+      return;
+    }
+    if (!this.libreEncontrado()?.solicitudAbierta && (!Number.isInteger(clases) || clases < 1)) {
+      this.error.set('Indica cuántas clases pide (al menos 1).');
+      return;
+    }
+    if (!this.formData.instructorId) {
+      this.error.set('Selecciona un instructor.');
+      return;
+    }
+
+    this.guardando.set(true);
+    this.horariosService
+      .crear({
+        // Un alumno libre nuevo aún no existe: la academia sale del instructor elegido (solo
+        // importa para SUPER_ADMIN; a un ADMIN_ACADEMIA el backend le fija la suya).
+        academiaId: this.instructores().find((i) => i.id === this.formData.instructorId)
+          ?.academiaId,
+        alumnoLibre: { nombre, telefono: this.libre.telefono, clasesSolicitadas: clases || 1 },
+        instructorId: this.formData.instructorId,
+        vehiculoId: this.formData.vehiculoId || undefined,
+        horaInicio: horaInicio.toISOString(),
+        horaFin: horaFin.toISOString(),
+        tipoPractica: this.formData.tipoPractica,
+        notas: this.formData.notas || undefined,
+      })
+      .subscribe({ next: (clase) => this.exito(clase), error: (err) => this.fallo(err) });
   }
 
   /** Combina la fecha (yyyy-MM-dd) y la hora del bloque elegido en los Date de inicio/fin (+2h). */

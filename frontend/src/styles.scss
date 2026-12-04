@@ -187,6 +187,61 @@ input[type='radio'] {
 .fc .fc-event {
   border-radius: 4px;
 }
+/* Contenido de cada clase del calendario (ver renderContenidoClase en horarios.ts). Va global, no
+   en horarios.scss: esos nodos los crea FullCalendar con document.createElement, sin el atributo
+   de encapsulación de Angular, así que los estilos del componente no les llegan. Cada línea en
+   una sola fila (con "…") para que la etiqueta "Clase N de M" siempre quepa en el bloque de 2h. */
+.fc .evento-clase {
+  padding: 2px 4px;
+  overflow: hidden;
+  line-height: 1.3;
+}
+/* Versión completa vs. compacta de cada clase (ver renderContenidoClase): se decide por el ancho
+   real de la caja del evento, no por cuántas clases hay — así también se adapta al achicar la
+   ventana. Con clases simultáneas (slotEventOverlap: false las pone en columnas) cada una queda
+   angosta y pasa a la compacta: "Daniel C." / "Pepe" / "1/8", con el detalle en el tooltip. */
+.fc .fc-timegrid-event .fc-event-main {
+  container-type: inline-size;
+}
+.fc .evento-compacto {
+  display: none;
+}
+@container (max-width: 115px) {
+  .fc .evento-completo {
+    display: none;
+  }
+  .fc .evento-compacto {
+    display: block;
+  }
+}
+.fc .evento-hora {
+  font-weight: 700;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc .evento-linea {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Etiqueta "Clase N de M" dentro de cada clase del calendario (ver renderContenidoClase) */
+.fc .evento-etiqueta {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 22%);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+/* Días ya pasados: sombreados y sin cursor de selección (no se pueden agendar, ver selectAllow) */
+.fc .fc-timegrid-col.fc-day-past {
+  background: #f1f3f6;
+  cursor: not-allowed;
+}
 @media (max-width: 680px) {
   .shell .panel .filtros > :is(label, .filtro-campo, .filtro-dimension, .filtro-fecha) {
     flex: 1 1 100%;

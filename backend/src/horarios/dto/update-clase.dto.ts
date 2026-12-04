@@ -10,7 +10,7 @@ export class EvaluacionClaseDto extends OmitType(CreateEvaluacionDto, [
 ] as const) {}
 
 export class UpdateClaseDto extends PartialType(
-  OmitType(CreateClaseDto, ['academiaId'] as const),
+  OmitType(CreateClaseDto, ['academiaId', 'alumnoLibre'] as const),
 ) {
   @IsOptional()
   @ValidateNested()

@@ -9,13 +9,17 @@ export class CargaLista<T> {
   readonly error = signal<string | null>(null);
   private peticion?: Subscription;
 
-  cargar(peticion: Observable<T[]>): void {
+  /** `alCargar` corre con los datos recién llegados (p. ej. para preseleccionar una opción). */
+  cargar(peticion: Observable<T[]>, alCargar?: (datos: T[]) => void): void {
     this.peticion?.unsubscribe();
     this.error.set(null);
     this.datos.set([]);
     this.cargando.set(true);
     this.peticion = peticion.pipe(finalize(() => this.cargando.set(false))).subscribe({
-      next: (datos) => this.datos.set(datos),
+      next: (datos) => {
+        this.datos.set(datos);
+        alCargar?.(datos);
+      },
       error: (err: unknown) => {
         const mensaje = err instanceof HttpErrorResponse ? err.error?.message : null;
         this.error.set(

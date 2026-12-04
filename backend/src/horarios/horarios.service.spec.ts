@@ -32,6 +32,13 @@ function crearPrismaMock() {
       create: jest.fn(),
       update: jest.fn(),
       groupBy: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    alumno: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+    solicitudLibre: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findUniqueOrThrow: jest.fn(),
+      create: jest.fn(),
     },
     inscripcion: { findMany: jest.fn().mockResolvedValue([{id:'insc', horasViaPublica:10,horasCircuito:0}]), findUniqueOrThrow: jest.fn().mockResolvedValue({ id:'insc', academiaId:'academia-1', alumnoId:'alumno-1', estado:'ACTIVA', activo:true, fechaInicio:new Date('2026-01-01'), horasViaPublica:100,horasCircuito:100 }) },
     instructor: { findMany: jest.fn() },
@@ -237,6 +244,153 @@ describe('HorariosService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('create — alumno libre', () => {
+    const base = {
+      instructorId: 'instructor-1',
+      academiaId: 'academia-1',
+      horaInicio: LUNES(9).toISOString(),
+      horaFin: LUNES(11).toISOString(),
+    };
+    const libre = { nombre: 'Juan Pérez', telefono: '987 654 321', clasesSolicitadas: 2 };
+
+    beforeEach(() => {
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
+    });
+
+    it('exige un alumno registrado o uno libre, no ambos ni ninguno', async () => {
+      await expect(service.create({ ...base })).rejects.toThrow(BadRequestException);
+      await expect(
+        service.create({ ...base, alumnoId: 'alumno-1', alumnoLibre: libre }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('con un celular nuevo crea el alumno LIBRE y su solicitud, sin tocar inscripciones', async () => {
+      prisma.alumno.create.mockResolvedValue({ id: 'libre-1' });
+      prisma.solicitudLibre.create.mockResolvedValue({ id: 'sol-1' });
+      prisma.solicitudLibre.findUniqueOrThrow.mockResolvedValue({
+        id: 'sol-1',
+        clasesSolicitadas: 2,
+      });
+
+      await service.create({ ...base, alumnoLibre: libre });
+
+      expect(prisma.alumno.create).toHaveBeenCalledWith({
+        data: {
+          academiaId: 'academia-1',
+          nombre: 'Juan Pérez',
+          telefono: '987654321',
+          tipo: 'LIBRE',
+        },
+      });
+      expect(prisma.solicitudLibre.create).toHaveBeenCalledWith({
+        data: { academiaId: 'academia-1', alumnoId: 'libre-1', clasesSolicitadas: 2 },
+      });
+      expect(prisma.inscripcion.findMany).not.toHaveBeenCalled();
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            alumnoId: 'libre-1',
+            solicitudLibreId: 'sol-1',
+            inscripcionId: null,
+          }),
+        }),
+      );
+    });
+
+    it('reconoce al alumno libre que vuelve por su celular (aunque venga con otro formato) y descuenta de su solicitud abierta', async () => {
+      prisma.alumno.findMany.mockResolvedValue([
+        { id: 'libre-1', nombre: 'Juan Pérez', telefono: '987654321' },
+      ]);
+      prisma.solicitudLibre.findMany.mockResolvedValue([
+        { id: 'sol-1', clasesSolicitadas: 2 },
+      ]);
+      prisma.solicitudLibre.findUniqueOrThrow.mockResolvedValue({
+        id: 'sol-1',
+        clasesSolicitadas: 2,
+      });
+      prisma.clase.count.mockResolvedValue(1); // ya tiene 1 de 2 agendada
+
+      await service.create({
+        ...base,
+        alumnoLibre: { ...libre, telefono: '+51 987-654-321', clasesSolicitadas: 5 },
+      });
+
+      expect(prisma.alumno.create).not.toHaveBeenCalled();
+      expect(prisma.solicitudLibre.create).not.toHaveBeenCalled();
+      // También pasa por el control de traslape del alumno, ya que existe.
+      expect(prisma.clase.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ alumnoId: 'libre-1' }),
+        }),
+      );
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ alumnoId: 'libre-1', solicitudLibreId: 'sol-1' }),
+        }),
+      );
+    });
+
+    it('si ya agendó todas las clases que pidió, abre una solicitud nueva', async () => {
+      prisma.alumno.findMany.mockResolvedValue([
+        { id: 'libre-1', nombre: 'Juan Pérez', telefono: '987654321' },
+      ]);
+      prisma.solicitudLibre.findMany.mockResolvedValue([
+        { id: 'sol-vieja', clasesSolicitadas: 1 },
+      ]);
+      prisma.clase.count.mockImplementation(({ where }) =>
+        Promise.resolve(where.solicitudLibreId === 'sol-vieja' ? 1 : 0),
+      );
+      prisma.solicitudLibre.create.mockResolvedValue({ id: 'sol-nueva' });
+      prisma.solicitudLibre.findUniqueOrThrow.mockResolvedValue({
+        id: 'sol-nueva',
+        clasesSolicitadas: 2,
+      });
+
+      await service.create({ ...base, alumnoLibre: libre });
+
+      expect(prisma.solicitudLibre.create).toHaveBeenCalledWith({
+        data: { academiaId: 'academia-1', alumnoId: 'libre-1', clasesSolicitadas: 2 },
+      });
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ solicitudLibreId: 'sol-nueva' }),
+        }),
+      );
+    });
+
+    it('rechaza un celular inválido', async () => {
+      await expect(
+        service.create({ ...base, alumnoLibre: { ...libre, telefono: '12' } }),
+      ).rejects.toThrow('celular');
+      expect(prisma.clase.create).not.toHaveBeenCalled();
+    });
+
+    it('al reactivar una clase libre cancelada, rechaza si la solicitud ya no tiene cupo', async () => {
+      prisma.clase.findUnique.mockResolvedValue({
+        id: 'clase-1',
+        academiaId: 'academia-1',
+        alumnoId: 'libre-1',
+        instructorId: 'instructor-1',
+        solicitudLibreId: 'sol-1',
+        inscripcionId: null,
+        estado: EstadoClase.CANCELADA,
+        horaInicio: LUNES(9),
+        horaFin: LUNES(11),
+      });
+      prisma.solicitudLibre.findUniqueOrThrow.mockResolvedValue({
+        id: 'sol-1',
+        clasesSolicitadas: 1,
+      });
+      prisma.clase.count.mockResolvedValue(1); // su única clase ya se reagendó en otra
+
+      await expect(
+        service.update('clase-1', 'academia-1', { estado: EstadoClase.PROGRAMADA }),
+      ).rejects.toThrow('ya tiene agendadas');
+      expect(prisma.clase.update).not.toHaveBeenCalled();
     });
   });
 
@@ -629,6 +783,84 @@ describe('HorariosService', () => {
         }),
       ).rejects.toThrow(/ya pasó/);
       expect(prisma.clase.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findSemana — numeración "clase N de M"', () => {
+    const plan = { horasViaPublica: 8, horasCircuito: 2 }; // 10h = 5 clases de 2h
+    const clase = (id: string, extra: object) => ({
+      id,
+      estado: EstadoClase.PROGRAMADA,
+      inscripcionId: null,
+      solicitudLibreId: null,
+      inscripcion: null,
+      solicitudLibre: null,
+      ...extra,
+    });
+
+    it('numera por plan o pedido libre, contando todas sus clases (no solo las de la semana)', async () => {
+      prisma.clase.findMany
+        // 1) clases de la semana visible
+        .mockResolvedValueOnce([
+          clase('c3', { inscripcionId: 'insc', inscripcion: plan }),
+          clase('c5', { inscripcionId: 'insc', inscripcion: plan }),
+          clase('l1', { solicitudLibreId: 'sol', solicitudLibre: { clasesSolicitadas: 2 } }),
+          clase('cancelada', {
+            inscripcionId: 'insc',
+            inscripcion: plan,
+            estado: EstadoClase.CANCELADA,
+          }),
+        ])
+        // 2) todas las clases vigentes de esos planes/pedidos, en orden de fecha
+        .mockResolvedValueOnce(
+          ['c1', 'c2', 'c3', 'c4', 'c5']
+            .map((id) => ({ id, inscripcionId: 'insc', solicitudLibreId: null }))
+            .concat([{ id: 'l1', inscripcionId: null, solicitudLibreId: 'sol' }] as never),
+        );
+
+      const r = await service.findSemana('academia-1', LUNES(0), LUNES(23));
+      const porId = Object.fromEntries(r.map((c) => [c.id, [c.numeroClase, c.totalClases]]));
+
+      expect(porId).toEqual({
+        c3: [3, 5],
+        c5: [5, 5],
+        l1: [1, 2],
+        cancelada: [null, null],
+      });
+      // Solo PROGRAMADA/COMPLETADA ocupan un número
+      expect(prisma.clase.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            estado: { in: [EstadoClase.PROGRAMADA, EstadoClase.COMPLETADA] },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('recursosOcupados', () => {
+    it('devuelve instructores y vehículos con una clase que se cruza con el bloque de 2h (sin repetir, ignorando canceladas y la propia clase)', async () => {
+      prisma.clase.findMany.mockResolvedValue([
+        { instructorId: 'jorge', vehiculoId: 'awx' },
+        { instructorId: 'ana', vehiculoId: null },
+        { instructorId: 'jorge', vehiculoId: 'awx' },
+      ]);
+
+      const r = await service.recursosOcupados('academia-1', LUNES(9), 'clase-x');
+
+      expect(r).toEqual({ instructorIds: ['jorge', 'ana'], vehiculoIds: ['awx'] });
+      expect(prisma.clase.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            academiaId: 'academia-1',
+            estado: { not: EstadoClase.CANCELADA },
+            // se cruza con 9:00-11:00 si empieza antes de las 11 y termina después de las 9
+            horaInicio: { lt: LUNES(11) },
+            horaFin: { gt: LUNES(9) },
+            id: { not: 'clase-x' },
+          },
+        }),
+      );
     });
   });
 

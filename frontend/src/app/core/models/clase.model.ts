@@ -1,4 +1,5 @@
 import { NivelEvaluacion } from './evaluacion.model';
+import { TipoAlumno } from './alumno.model';
 
 export enum EstadoClase {
   PROGRAMADA = 'PROGRAMADA',
@@ -26,7 +27,13 @@ export interface Clase {
   estado: EstadoClase;
   tipoPractica: TipoPractica;
   notas?: string | null;
-  alumno: { id: string; nombre: string };
+  alumno: { id: string; nombre: string; tipo?: TipoAlumno; telefono?: string | null };
+  // Solo clases de alumnos LIBRE (en vez de inscripción)
+  solicitudLibre?: { id: string; clasesSolicitadas: number } | null;
+  // Solo en GET /horarios/semana: posición de la clase dentro de su plan o pedido libre ("clase 3
+  // de 5"). null si está cancelada / no asistió, o es una clase histórica sin plan.
+  numeroClase?: number | null;
+  totalClases?: number | null;
   instructor: { id: string; nombre: string };
   vehiculo?: { id: string; placa: string } | null;
   // Presente si ya se registró la evaluación de esta clase (ver ClaseFormModal, que la prellena
@@ -40,9 +47,28 @@ export interface Clase {
   } | null;
 }
 
+/** Datos de un alumno libre al agendarle una clase (check "Alumno libre" en ClaseFormModal). */
+export interface AlumnoLibreDatos {
+  nombre: string;
+  telefono: string;
+  clasesSolicitadas: number;
+}
+
+/** Respuesta de GET /horarios/alumno-libre?telefono= */
+export interface AlumnoLibreEncontrado {
+  alumno: { id: string; nombre: string; telefono: string } | null;
+  solicitudAbierta: {
+    id: string;
+    clasesSolicitadas: number;
+    clasesUsadas: number;
+    pendientes: number;
+  } | null;
+}
+
 export interface CreateClase {
   academiaId?: string;
-  alumnoId: string;
+  alumnoId?: string; // uno de alumnoId / alumnoLibre
+  alumnoLibre?: AlumnoLibreDatos;
   inscripcionId?: string;
   instructorId: string;
   vehiculoId?: string;

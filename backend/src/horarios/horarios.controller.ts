@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -93,6 +94,40 @@ export class HorariosController {
       { alumnoId, instructorId, vehiculoId },
       excluirClaseId,
     );
+  }
+
+  // Alimenta los selectores de instructor y vehículo del formulario: cuáles ya están ocupados en el
+  // bloque de 2h que empieza en `horaInicio` (ISO), para mostrar solo los libres.
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Get('recursos-ocupados')
+  recursosOcupados(
+    @CurrentUser() user: JwtPayload,
+    @Query('horaInicio') horaInicio: string,
+    @Query('excluirClaseId') excluirClaseId?: string,
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    const academiaId =
+      user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    if (!academiaId) throw new ForbiddenException('academiaId requerido');
+    const inicio = new Date(horaInicio);
+    if (Number.isNaN(inicio.getTime()))
+      throw new BadRequestException('horaInicio inválida');
+    return this.service.recursosOcupados(academiaId, inicio, excluirClaseId);
+  }
+
+  // Formulario de Horarios, check "Alumno libre": al escribir el celular, si ya existe ese alumno
+  // libre devuelve su nombre y su pedido abierto (cuántas clases le quedan por agendar).
+  @Roles(Rol.SUPER_ADMIN, Rol.ADMIN_ACADEMIA)
+  @Get('alumno-libre')
+  alumnoLibre(
+    @CurrentUser() user: JwtPayload,
+    @Query('telefono') telefono = '',
+    @Query('academiaId') academiaIdQuery?: string,
+  ) {
+    const academiaId =
+      user.rol === Rol.ADMIN_ACADEMIA ? user.academiaId! : academiaIdQuery;
+    if (!academiaId) throw new ForbiddenException('academiaId requerido');
+    return this.service.alumnoLibrePorTelefono(academiaId, telefono);
   }
 
   // Vista principal del calendario semanal (grilla de los 7 días, 6am-8pm) que consume el frontend

@@ -2,6 +2,12 @@ import { guardarEvaluacion } from '../evaluaciones/guardar-evaluacion';
 import type { JwtPayload } from '../common/jwt-payload.interface';
 import { inscripcionParaClase } from './inscripcion-clase';
 import {
+  buscarAlumnoLibre,
+  solicitudAbierta,
+  solicitudParaClase,
+  validarCupoSolicitud,
+} from './solicitud-libre';
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -47,8 +53,16 @@ function formatoHora12(hora: number): string {
 }
 
 const INCLUDE_RELACIONES = {
-  inscripcion: { select: { id: true, nombrePlan: true } },
-  alumno: { select: { id: true, nombre: true } },
+  inscripcion: {
+    select: {
+      id: true,
+      nombrePlan: true,
+      horasViaPublica: true,
+      horasCircuito: true,
+    },
+  },
+  alumno: { select: { id: true, nombre: true, tipo: true, telefono: true } },
+  solicitudLibre: { select: { id: true, clasesSolicitadas: true } },
   instructor: { select: { id: true, nombre: true } },
   vehiculo: { select: { id: true, placa: true } },
   // Para que ClaseFormModal pueda prellenar nivel/observaciones al reabrir una clase que ya
@@ -130,7 +144,7 @@ export class HorariosService {
     params: {
       instructorId: string;
       vehiculoId?: string;
-      alumnoId: string;
+      alumnoId?: string; // ausente para un alumno libre nuevo: todavía no tiene clases
       horaInicio: Date;
       horaFin: Date;
     },
@@ -151,9 +165,11 @@ export class HorariosService {
       this.prisma.clase.findFirst({
         where: overlapWhere('instructorId', params.instructorId),
       }),
-      this.prisma.clase.findFirst({
-        where: overlapWhere('alumnoId', params.alumnoId),
-      }),
+      params.alumnoId
+        ? this.prisma.clase.findFirst({
+            where: overlapWhere('alumnoId', params.alumnoId),
+          })
+        : Promise.resolve(null),
       params.vehiculoId
         ? this.prisma.clase.findFirst({
             where: overlapWhere('vehiculoId', params.vehiculoId),
@@ -177,31 +193,59 @@ export class HorariosService {
 
   async create(dto: CreateClaseDto) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
+    const academiaId = dto.academiaId;
+    if (!!dto.alumnoId === !!dto.alumnoLibre)
+      throw new BadRequestException(
+        'Indica un alumno registrado o los datos de un alumno libre (uno de los dos)',
+      );
     const horaInicio = new Date(dto.horaInicio);
     const horaFin = new Date(dto.horaFin);
 
     this.validarHorarioLaboral(horaInicio, horaFin);
     this.rechazarSiEsPasado(horaInicio);
+
+    // Un alumno libre que vuelve (mismo celular) también tiene que pasar el control de traslape.
+    const alumnoId = dto.alumnoLibre
+      ? (
+          await buscarAlumnoLibre(
+            this.prisma,
+            academiaId,
+            dto.alumnoLibre.telefono,
+          )
+        )?.id
+      : dto.alumnoId;
     await this.validarSinTraslape({
       instructorId: dto.instructorId,
       vehiculoId: dto.vehiculoId,
-      alumnoId: dto.alumnoId,
+      alumnoId,
       horaInicio,
       horaFin,
     });
 
+    const { alumnoLibre, ...datos } = dto;
     return this.prisma.$transaction(async (tx) => {
-      const inscripcionId = await inscripcionParaClase(tx, {
-        ...dto,
-        academiaId: dto.academiaId!,
-        horaInicio,
-        horaFin,
-      });
+      // Alumno libre: sin inscripción — la clase descuenta de su SolicitudLibre (que limita
+      // cuántas clases pidió). Alumno regular: descuenta horas de su inscripción, como siempre.
+      const reserva = alumnoLibre
+        ? {
+            inscripcionId: null,
+            ...(await solicitudParaClase(tx, { academiaId, ...alumnoLibre })),
+          }
+        : {
+            alumnoId: datos.alumnoId!,
+            solicitudLibreId: null,
+            inscripcionId: await inscripcionParaClase(tx, {
+              ...datos,
+              alumnoId: datos.alumnoId!,
+              academiaId,
+              horaInicio,
+              horaFin,
+            }),
+          };
       return tx.clase.create({
         data: {
-          academiaId: dto.academiaId!,
-          alumnoId: dto.alumnoId,
-          inscripcionId,
+          academiaId,
+          ...reserva,
           instructorId: dto.instructorId,
           vehiculoId: dto.vehiculoId,
           horaInicio,
@@ -212,6 +256,19 @@ export class HorariosService {
         include: INCLUDE_RELACIONES,
       });
     });
+  }
+
+  /**
+   * Para el formulario de Horarios: al escribir el celular de un alumno libre, si ya existe se
+   * muestra su nombre y cuántas clases le quedan de su pedido abierto (si tiene uno).
+   */
+  async alumnoLibrePorTelefono(academiaId: string, telefono: string) {
+    const alumno = await buscarAlumnoLibre(this.prisma, academiaId, telefono);
+    if (!alumno) return { alumno: null, solicitudAbierta: null };
+    return {
+      alumno,
+      solicitudAbierta: await solicitudAbierta(this.prisma, alumno.id),
+    };
   }
 
   /**
@@ -442,13 +499,13 @@ export class HorariosService {
   }
 
   /** Vista principal del calendario semanal: todas las clases entre `desde` y `hasta`. */
-  findSemana(
+  async findSemana(
     academiaId: string | null,
     desde: Date,
     hasta: Date,
     filtros?: { instructorId?: string; alumnoId?: string },
   ) {
-    return this.prisma.clase.findMany({
+    const clases = await this.prisma.clase.findMany({
       where: {
         academiaId: academiaId ?? undefined,
         instructorId: filtros?.instructorId,
@@ -458,6 +515,73 @@ export class HorariosService {
       },
       include: INCLUDE_RELACIONES,
       orderBy: { horaInicio: 'asc' },
+    });
+    return this.numerarClases(clases);
+  }
+
+  /**
+   * Agrega a cada clase su posición dentro de su plan o pedido libre ("clase 3 de 5"), para la
+   * etiqueta del calendario. El total es lo contratado en clases de 2h (horas del plan / 2) o las
+   * clases que pidió el alumno libre; la posición cuenta solo las PROGRAMADA/COMPLETADA (las que
+   * ocupan horas, mismo criterio que inscripcionParaClase/validarCupoSolicitud) en orden de fecha,
+   * mirando todas las clases del plan y no solo las de la semana pedida. Canceladas / no asistió,
+   * o clases históricas sin plan, quedan sin número (null).
+   */
+  private async numerarClases<
+    T extends {
+      id: string;
+      estado: EstadoClase;
+      inscripcionId: string | null;
+      solicitudLibreId: string | null;
+      inscripcion: { horasViaPublica: number; horasCircuito: number } | null;
+      solicitudLibre: { clasesSolicitadas: number } | null;
+    },
+  >(clases: T[]) {
+    const inscripcionIds = [
+      ...new Set(clases.map((c) => c.inscripcionId).filter((x) => x !== null)),
+    ];
+    const solicitudIds = [
+      ...new Set(
+        clases.map((c) => c.solicitudLibreId).filter((x) => x !== null),
+      ),
+    ];
+    const sinNumero = { numeroClase: null, totalClases: null };
+    if (!inscripcionIds.length && !solicitudIds.length)
+      return clases.map((c) => ({ ...c, ...sinNumero }));
+
+    const todas = await this.prisma.clase.findMany({
+      where: {
+        estado: { in: [EstadoClase.PROGRAMADA, EstadoClase.COMPLETADA] },
+        OR: [
+          { inscripcionId: { in: inscripcionIds } },
+          { solicitudLibreId: { in: solicitudIds } },
+        ],
+      },
+      select: { id: true, inscripcionId: true, solicitudLibreId: true },
+      orderBy: [{ horaInicio: 'asc' }, { id: 'asc' }],
+    });
+    const posicion = new Map<string, number>();
+    const vistasPorGrupo = new Map<string, number>();
+    for (const c of todas) {
+      const grupo = c.inscripcionId ?? `libre:${c.solicitudLibreId}`;
+      const n = (vistasPorGrupo.get(grupo) ?? 0) + 1;
+      vistasPorGrupo.set(grupo, n);
+      posicion.set(c.id, n);
+    }
+
+    return clases.map((c) => {
+      const numero = posicion.get(c.id);
+      const total = c.solicitudLibre
+        ? c.solicitudLibre.clasesSolicitadas
+        : c.inscripcion
+          ? Math.ceil(
+              (c.inscripcion.horasViaPublica + c.inscripcion.horasCircuito) /
+                DURACION_BLOQUE_HORAS,
+            )
+          : null;
+      return numero && total
+        ? { ...c, numeroClase: numero, totalClases: total }
+        : { ...c, ...sinNumero };
     });
   }
 
@@ -557,6 +681,8 @@ export class HorariosService {
         (estadoFinal === EstadoClase.COMPLETADA &&
           actual.estado !== EstadoClase.COMPLETADA)
       ) {
+        if (actual.solicitudLibreId)
+          await validarCupoSolicitud(tx, actual.solicitudLibreId, id);
         if (actual.inscripcionId)
           await inscripcionParaClase(tx, {
             academiaId: actual.academiaId,
@@ -681,5 +807,40 @@ export class HorariosService {
       });
       return !ocupado;
     });
+  }
+
+  /**
+   * Instructores y vehículos que ya tienen una clase (no cancelada) que se cruza con el bloque de
+   * 2h que empieza en `horaInicio` — el formulario de alta/edición los oculta de sus selectores
+   * para ofrecer solo los libres a esa hora. Es la contracara de bloquesLibres (que, dado el
+   * instructor/vehículo, filtra las horas). Mismo criterio de choque que validarSinTraslape, que
+   * igual lo vuelve a validar al guardar. `excluirClaseId`: la propia clase al editarla.
+   */
+  async recursosOcupados(
+    academiaId: string,
+    horaInicio: Date,
+    excluirClaseId?: string,
+  ): Promise<{ instructorIds: string[]; vehiculoIds: string[] }> {
+    const horaFin = new Date(
+      horaInicio.getTime() + DURACION_BLOQUE_MINUTOS * 60000,
+    );
+    const clases = await this.prisma.clase.findMany({
+      where: {
+        academiaId,
+        estado: { not: EstadoClase.CANCELADA },
+        horaInicio: { lt: horaFin },
+        horaFin: { gt: horaInicio },
+        ...(excluirClaseId ? { id: { not: excluirClaseId } } : {}),
+      },
+      select: { instructorId: true, vehiculoId: true },
+    });
+    return {
+      instructorIds: [...new Set(clases.map((c) => c.instructorId))],
+      vehiculoIds: [
+        ...new Set(
+          clases.map((c) => c.vehiculoId).filter((v): v is string => !!v),
+        ),
+      ],
+    };
   }
 }

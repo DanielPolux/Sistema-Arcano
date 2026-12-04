@@ -5,9 +5,7 @@
       <line x1="9" y1="13" x2="15" y2="13" />
       <line x1="9" y1="17" x2="15" y2="17" />
     </svg>
-    <button actions (click)="mostrarForm() ? mostrarForm.set(false) : abrirForm()">
-      {{ mostrarForm() ? 'Cancelar' : '+ Nueva inscripción' }}
-    </button>
+    <button actions (click)="abrirForm()">+ Nueva inscripción</button>
   </app-page-header>
   @if (
     cargaInscripciones.error() ||
@@ -29,92 +27,140 @@
   }
 
   @if (mostrarForm()) {
-    <form class="ficha" (ngSubmit)="crear()">
-      <section>
-        <h2>Datos del curso</h2>
+    <div class="overlay" (click)="cerrarForm()">
+      <form class="ficha-modal" (click)="$event.stopPropagation()" (ngSubmit)="crear()">
+        <h2>Nueva inscripción</h2>
 
-        <label class="col-2">
-          Alumno
-          <select name="alumnoId" [(ngModel)]="nuevo.alumnoId" required>
-            <option value="" disabled>Selecciona un alumno</option>
-            @for (a of alumnos(); track a.id) {
-              <option [value]="a.id">{{ a.nombre }}</option>
-            }
-          </select>
-        </label>
-
-        <div class="col-2 categorias">
-          <span class="etiqueta">Categoría</span>
-          <div class="opciones">
-            @for (c of categorias(); track c.id) {
-              <label class="radio">
-                <input
-                  type="radio"
-                  name="categoria"
-                  [value]="c.id"
-                  [(ngModel)]="nuevo.categoriaId"
-                />
-                {{ c.nombre }}
-              </label>
-            } @empty {
-              <span class="etiqueta">Sin categorías configuradas — agrégalas en Catálogos.</span>
-            }
-          </div>
+        <div class="modo-alumno" role="radiogroup" aria-label="¿El alumno ya está registrado?">
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="modoAlumno() === 'nuevo'"
+            [class.activo]="modoAlumno() === 'nuevo'"
+            (click)="cambiarModo('nuevo')"
+          >
+            Alumno nuevo
+          </button>
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="modoAlumno() === 'existente'"
+            [class.activo]="modoAlumno() === 'existente'"
+            (click)="cambiarModo('existente')"
+          >
+            Alumno ya registrado
+          </button>
         </div>
 
-        <label class="col-2">
-          Plan contratado
-          <select
-            name="planId"
-            [(ngModel)]="nuevo.planId"
-            (ngModelChange)="onPlanChange()"
-            required
-          >
-            <option value="" disabled>Selecciona un plan</option>
-            @for (p of planes(); track p.id) {
-              <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
-            }
-          </select>
-        </label>
+        <section>
+          <h3>Datos del alumno</h3>
+          @if (modoAlumno() === 'existente') {
+            <label class="col-2">
+              Alumno
+              <select name="alumnoId" [(ngModel)]="nuevo.alumnoId">
+                <option value="" disabled>Selecciona un alumno</option>
+                @for (a of alumnos(); track a.id) {
+                  <option [value]="a.id">
+                    {{ a.nombre }}{{ a.documentoId ? ' — DNI ' + a.documentoId : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+          } @else {
+            <label class="col-2">
+              Nombres y apellidos
+              <input name="nombre" [(ngModel)]="nuevo.nombre" />
+            </label>
+            <label>
+              DNI
+              <input name="documentoId" [(ngModel)]="nuevo.documentoId" />
+            </label>
+            <label>
+              Fecha de nacimiento
+              <input type="date" name="fechaNacimiento" [(ngModel)]="nuevo.fechaNacimiento" />
+            </label>
+            <label>
+              Celular / WhatsApp
+              <input name="telefono" [(ngModel)]="nuevo.telefono" />
+            </label>
+            <label>
+              Correo electrónico
+              <input type="email" name="email" [(ngModel)]="nuevo.email" />
+            </label>
+            <label class="col-2">
+              Dirección
+              <input name="direccion" [(ngModel)]="nuevo.direccion" />
+            </label>
+            <label class="col-2">
+              Observaciones
+              <textarea name="observaciones" rows="2" [(ngModel)]="nuevo.observaciones"></textarea>
+            </label>
+          }
+        </section>
 
-        <label>
-          Fecha de inicio
-          <input type="date" name="fechaInicio" [(ngModel)]="nuevo.fechaInicio" required />
-        </label>
-      </section>
+        <section>
+          <h3>Datos del curso</h3>
+          <div class="col-2 categorias">
+            <span class="etiqueta">Categoría</span>
+            <div class="opciones">
+              @for (c of categorias(); track c.id) {
+                <label class="radio">
+                  <input type="radio" name="categoria" [value]="c.id" [(ngModel)]="nuevo.categoriaId" />
+                  {{ c.nombre }}
+                </label>
+              } @empty {
+                <span class="etiqueta">Sin categorías configuradas — agrégalas en Catálogos.</span>
+              }
+            </div>
+          </div>
+          <label class="col-2">
+            Plan contratado
+            <select name="planId" [(ngModel)]="nuevo.planId" (ngModelChange)="onPlanChange()">
+              <option value="" disabled>Selecciona un plan</option>
+              @for (p of planes(); track p.id) {
+                <option [value]="p.id">{{ p.nombre }} ({{ p.totalHoras }}h)</option>
+              }
+            </select>
+          </label>
+          <label>
+            Fecha de inicio
+            <input type="date" name="fechaInicio" [(ngModel)]="nuevo.fechaInicio" />
+          </label>
+        </section>
 
-      <section>
-        <h2>Datos administrativos</h2>
+        <section>
+          <h3>Datos administrativos</h3>
+          <label>
+            Monto (S/)
+            <input type="number" name="monto" min="0" step="0.01" [(ngModel)]="nuevo.monto" />
+          </label>
+          <label>
+            Forma de pago
+            <select name="formaPago" [(ngModel)]="nuevo.formaPagoId">
+              <option value="" disabled>Selecciona una forma de pago</option>
+              @for (f of formasPago(); track f.id) {
+                <option [value]="f.id">{{ f.nombre }}</option>
+              }
+            </select>
+          </label>
+          <label class="col-2">
+            Notas
+            <textarea name="notas" rows="2" [(ngModel)]="nuevo.notas"></textarea>
+          </label>
+        </section>
 
-        <label>
-          Monto (S/)
-          <input type="number" name="monto" min="0" step="0.01" [(ngModel)]="nuevo.monto" />
-        </label>
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
 
-        <label>
-          Forma de pago
-          <select name="formaPago" [(ngModel)]="nuevo.formaPagoId" required>
-            <option value="" disabled>Selecciona una forma de pago</option>
-            @for (f of formasPago(); track f.id) {
-              <option [value]="f.id">{{ f.nombre }}</option>
-            }
-          </select>
-        </label>
-
-        <label class="col-2">
-          Notas
-          <textarea name="notas" rows="2" [(ngModel)]="nuevo.notas"></textarea>
-        </label>
-      </section>
-
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-
-      <button type="submit" class="guardar" [disabled]="guardando()">
-        {{ guardando() ? 'Guardando...' : 'Guardar inscripción' }}
-      </button>
-    </form>
+        <div class="acciones">
+          <button type="button" (click)="cerrarForm()" [disabled]="guardando()">Cerrar</button>
+          <button type="submit" class="guardar" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Guardar inscripción' }}
+          </button>
+        </div>
+      </form>
+    </div>
   }
 
   @if (operacionEstado.error()) {

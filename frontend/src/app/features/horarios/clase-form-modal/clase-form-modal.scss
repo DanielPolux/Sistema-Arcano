@@ -58,6 +58,34 @@
     font-size: 0.75rem;
   }
 
+  // Check "Alumno libre": casilla en línea con su texto, no apilada como los demás campos
+  .check-libre {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+
+    input {
+      width: auto;
+    }
+  }
+
+  .aviso-ocupado {
+    color: var(--color-danger);
+  }
+
+  .libre-encontrado {
+    color: var(--color-primary);
+  }
+
+  .aviso-libre {
+    margin: 0;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius);
+    background: #fff6dc;
+    font-size: 0.82rem;
+  }
+
   .solo-lectura {
     font-size: 0.88rem;
     margin: 0;

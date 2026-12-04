@@ -1,9 +1,26 @@
 import { TipoPractica } from '@prisma/client';
-import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { AlumnoLibreDto } from './alumno-libre.dto';
 
 export class CreateClaseDto {
+  // Obligatorio salvo para un alumno libre, que se manda en `alumnoLibre` (uno u otro, no ambos —
+  // lo valida HorariosService.create).
+  @ValidateIf((o: CreateClaseDto) => !o.alumnoLibre)
   @IsString()
-  alumnoId: string;
+  alumnoId?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AlumnoLibreDto)
+  alumnoLibre?: AlumnoLibreDto;
 
   @IsOptional()
   @IsString()

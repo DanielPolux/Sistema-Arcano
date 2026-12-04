@@ -1,33 +1,44 @@
-.ficha {
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 1rem;
+}
+
+.ficha-modal {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  padding: 1.25rem;
-  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  width: 640px;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+  }
 
   section {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 0.85rem;
-    padding-top: 0.75rem;
+    padding-top: 1rem;
     border-top: 1px solid var(--color-border);
+  }
 
-    &:first-child {
-      border-top: none;
-      padding-top: 0;
-    }
-
-    h2 {
-      grid-column: 1 / -1;
-      margin: 0;
-      font-size: 0.95rem;
-      color: var(--color-primary);
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
+  h3 {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
 
   label {
@@ -47,11 +58,8 @@
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
-    font-family: inherit;
+    font: inherit;
     font-size: 0.88rem;
-  }
-
-  textarea {
     resize: vertical;
   }
 
@@ -59,10 +67,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-
-    .etiqueta {
-      font-size: 0.85rem;
-    }
 
     .opciones {
       display: flex;
@@ -74,11 +78,6 @@
       flex-direction: row;
       align-items: center;
       gap: 0.35rem;
-      font-size: 0.85rem;
-
-      input {
-        width: auto;
-      }
     }
   }
 
@@ -88,21 +87,55 @@
     margin: 0;
   }
 
-  .guardar {
-    align-self: flex-start;
-    padding: 0.6rem 1.4rem;
-    border: none;
-    border-radius: var(--radius);
-    background: var(--color-accent);
-    color: var(--color-primary);
-    font-weight: 700;
+  .acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
 
-    &:hover {
-      background: var(--color-accent-hover);
+    button {
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-size: 0.88rem;
+      font-weight: 600;
+
+      &:disabled {
+        opacity: 0.6;
+      }
     }
 
-    &:disabled {
-      opacity: 0.6;
+    .guardar {
+      background: var(--color-accent);
+      color: var(--color-primary);
+      border: none;
+
+      &:hover {
+        background: var(--color-accent-hover);
+      }
+    }
+  }
+}
+
+// Selector "Alumno ya registrado / Alumno nuevo" — control segmentado
+.modo-alumno {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+
+  button {
+    padding: 0.45rem 1rem;
+    border: none;
+    background: var(--color-bg);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+
+    &.activo {
+      background: var(--color-primary);
+      color: white;
     }
   }
 }

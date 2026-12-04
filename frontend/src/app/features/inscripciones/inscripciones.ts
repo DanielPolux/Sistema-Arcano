@@ -1,6 +1,6 @@
 import { OperacionConfiguracion } from '../../shared/utils/operacion-configuracion';
 import { CargaLista } from '../../shared/utils/carga-lista';
-import { map } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,13 +12,26 @@ import { PlanesService } from '../../core/services/planes.service';
 import { CatalogosService } from '../../core/services/catalogos.service';
 import { ESTADO_PAGO_LABEL, EstadoPago, Inscripcion } from '../../core/models/inscripcion.model';
 import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
-import { Alumno } from '../../core/models/alumno.model';
+import { Alumno, CreateAlumnoConInscripcion } from '../../core/models/alumno.model';
 import { Plan } from '../../core/models/plan.model';
 import { RegistrarPagoModal } from '../pagos/registrar-pago-modal/registrar-pago-modal';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 
+/** `existente`: se elige un alumno ya registrado. `nuevo`: se registra al alumno en el mismo paso
+ *  (mismo registro combinado que "+ Nuevo alumno" en Alumnos, vía AlumnosService.crearConInscripcion). */
+export type ModoAlumno = 'existente' | 'nuevo';
+
 interface NuevaInscripcionForm {
   alumnoId: string;
+  // Datos del alumno — solo se usan en modo 'nuevo'
+  nombre: string;
+  documentoId: string;
+  fechaNacimiento: string; // yyyy-MM-dd
+  telefono: string;
+  direccion: string;
+  email: string;
+  observaciones: string;
+  // Datos del curso / administrativos
   planId: string;
   categoriaId: string;
   fechaInicio: string; // yyyy-MM-dd
@@ -38,6 +51,13 @@ function hoyLocal(): string {
 function formVacio(): NuevaInscripcionForm {
   return {
     alumnoId: '',
+    nombre: '',
+    documentoId: '',
+    fechaNacimiento: '',
+    telefono: '',
+    direccion: '',
+    email: '',
+    observaciones: '',
     planId: '',
     categoriaId: '',
     fechaInicio: hoyLocal(),
@@ -73,6 +93,7 @@ export class Inscripciones implements OnInit, OnDestroy {
   formasPago = this.cargaFormasPago.datos;
 
   mostrarForm = signal(false);
+  modoAlumno = signal<ModoAlumno>('existente');
   guardando = signal(false);
   error = signal<string | null>(null);
 
@@ -122,8 +143,21 @@ export class Inscripciones implements OnInit, OnDestroy {
 
   abrirForm(alumnoIdPreseleccionado?: string) {
     this.nuevo = { ...formVacio(), alumnoId: alumnoIdPreseleccionado ?? '' };
+    // "+ Nueva inscripción" arranca registrando a un alumno nuevo (este es el único lugar donde se
+    // da de alta un alumno); "Contratar otro plan" / ?alumnoId=... llegan con uno ya elegido.
+    this.modoAlumno.set(alumnoIdPreseleccionado ? 'existente' : 'nuevo');
     this.error.set(null);
     this.mostrarForm.set(true);
+  }
+
+  cerrarForm() {
+    if (this.guardando()) return;
+    this.mostrarForm.set(false);
+  }
+
+  cambiarModo(modo: ModoAlumno) {
+    this.modoAlumno.set(modo);
+    this.error.set(null);
   }
 
   // Al elegir un plan, pre-llena el monto con el precio de lista (el admin puede ajustarlo después)
@@ -134,8 +168,18 @@ export class Inscripciones implements OnInit, OnDestroy {
 
   crear() {
     if (this.guardando()) return;
-    if (!this.nuevo.alumnoId || !this.nuevo.planId) {
-      this.error.set('Selecciona alumno y plan.');
+    const esNuevo = this.modoAlumno() === 'nuevo';
+
+    if (esNuevo && !this.nuevo.nombre.trim()) {
+      this.error.set('El nombre del alumno es obligatorio.');
+      return;
+    }
+    if (!esNuevo && !this.nuevo.alumnoId) {
+      this.error.set('Selecciona un alumno.');
+      return;
+    }
+    if (!this.nuevo.planId) {
+      this.error.set('Selecciona un plan.');
       return;
     }
     if (!this.nuevo.categoriaId || !this.nuevo.formaPagoId) {
@@ -146,28 +190,61 @@ export class Inscripciones implements OnInit, OnDestroy {
     this.error.set(null);
     this.guardando.set(true);
 
-    this.service
-      .crear({
-        alumnoId: this.nuevo.alumnoId,
-        academiaId: this.alumnos().find(a => a.id === this.nuevo.alumnoId)?.academiaId,
-        planId: this.nuevo.planId,
-        categoriaId: this.nuevo.categoriaId,
-        fechaInicio: this.nuevo.fechaInicio,
-        monto: this.nuevo.monto,
-        formaPagoId: this.nuevo.formaPagoId,
-        notas: this.nuevo.notas || undefined,
-      })
-      .subscribe({
-        next: () => {
-          this.guardando.set(false);
-          this.mostrarForm.set(false);
-          this.cargar();
-        },
-        error: (err: HttpErrorResponse) => {
-          this.guardando.set(false);
-          this.error.set(err.error?.message ?? 'No se pudo guardar la inscripción.');
-        },
-      });
+    const peticion: Observable<unknown> = esNuevo
+      ? this.alumnosService.crearConInscripcion(this.dtoAlumnoNuevo())
+      : this.service.crear({
+          alumnoId: this.nuevo.alumnoId,
+          academiaId: this.alumnos().find((a) => a.id === this.nuevo.alumnoId)?.academiaId,
+          planId: this.nuevo.planId,
+          categoriaId: this.nuevo.categoriaId,
+          fechaInicio: this.nuevo.fechaInicio,
+          monto: this.nuevo.monto,
+          formaPagoId: this.nuevo.formaPagoId,
+          notas: this.nuevo.notas || undefined,
+        });
+
+    peticion.subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.mostrarForm.set(false);
+        this.cargar();
+        // El alumno recién registrado tiene que aparecer en el select la próxima vez.
+        if (esNuevo) this.cargaAlumnos.cargar(this.alumnosService.listar());
+      },
+      error: (err: HttpErrorResponse) => {
+        this.guardando.set(false);
+        this.error.set(
+          err.error?.message ??
+            (esNuevo
+              ? 'No se pudo registrar el alumno con su inscripción.'
+              : 'No se pudo guardar la inscripción.'),
+        );
+      },
+    });
+  }
+
+  /** Registro combinado alumno + inscripción — mismo payload que arma Alumnos.guardar(). */
+  private dtoAlumnoNuevo(): CreateAlumnoConInscripcion {
+    const f = this.nuevo;
+    return {
+      alumno: {
+        nombre: f.nombre.trim(),
+        documentoId: f.documentoId || null,
+        fechaNacimiento: f.fechaNacimiento || null,
+        telefono: f.telefono || null,
+        direccion: f.direccion || null,
+        email: f.email || null,
+        observaciones: f.observaciones || null,
+      },
+      inscripcion: {
+        planId: f.planId,
+        categoriaId: f.categoriaId,
+        fechaInicio: f.fechaInicio,
+        monto: f.monto,
+        formaPagoId: f.formaPagoId,
+        notas: f.notas || undefined,
+      },
+    };
   }
 
   formatoMonto(monto: string | number): string {

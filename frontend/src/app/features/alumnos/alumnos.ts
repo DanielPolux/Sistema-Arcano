@@ -3,21 +3,19 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AlumnosService } from '../../core/services/alumnos.service';
-import { PlanesService } from '../../core/services/planes.service';
-import { CatalogosService } from '../../core/services/catalogos.service';
 import {
   Alumno,
   CreateAlumno,
-  CreateAlumnoConInscripcion,
   ESTADO_ALUMNO_LABEL,
   EstadoAlumno,
+  TIPO_ALUMNO_LABEL,
+  TipoAlumno,
 } from '../../core/models/alumno.model';
-import { Plan } from '../../core/models/plan.model';
-import { CategoriaLicencia, FormaPago } from '../../core/models/catalogo.model';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 
-interface NuevoAlumnoForm {
-  // Datos del alumno
+/** Datos personales editables del alumno. El alta de alumnos ya no se hace acá: se registra
+ *  desde Inscripciones ("+ Nueva inscripción" → "Alumno nuevo"), junto con su primer plan. */
+interface AlumnoForm {
   nombre: string;
   documentoId: string;
   fechaNacimiento: string; // yyyy-MM-dd
@@ -25,37 +23,6 @@ interface NuevoAlumnoForm {
   direccion: string;
   email: string;
   observaciones: string;
-  // Datos del curso (sin horario ni firma — no aplican todavía en este paso)
-  categoriaId: string;
-  planId: string;
-  fechaInicio: string; // yyyy-MM-dd
-  // Datos administrativos (sin instructor asignado — se asigna por clase, no por inscripción)
-  monto: number;
-  formaPagoId: string;
-}
-
-/** "Hoy" en fecha local (yyyy-MM-dd) — ver nota de zona horaria en inscripciones.ts. */
-function hoyLocal(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function formVacio(): NuevoAlumnoForm {
-  return {
-    nombre: '',
-    documentoId: '',
-    fechaNacimiento: '',
-    telefono: '',
-    direccion: '',
-    email: '',
-    observaciones: '',
-    categoriaId: '',
-    planId: '',
-    fechaInicio: hoyLocal(),
-    monto: 0,
-    formaPagoId: '',
-  };
 }
 
 /**
@@ -64,9 +31,8 @@ function formVacio(): NuevoAlumnoForm {
  * para no correr el riesgo de que el huso horario local la corra un día (ver nota de fechas en
  * CLAUDE.md).
  */
-function alumnoAFormulario(a: Alumno): NuevoAlumnoForm {
+function alumnoAFormulario(a: Alumno): AlumnoForm {
   return {
-    ...formVacio(),
     nombre: a.nombre,
     documentoId: a.documentoId ?? '',
     fechaNacimiento: a.fechaNacimiento ? a.fechaNacimiento.slice(0, 10) : '',
@@ -86,27 +52,29 @@ function alumnoAFormulario(a: Alumno): NuevoAlumnoForm {
 export class Alumnos implements OnInit {
   readonly estadoLabel = ESTADO_ALUMNO_LABEL;
   readonly estados: EstadoAlumno[] = ['ACTIVO', 'INACTIVO'];
+  readonly tipoLabel = TIPO_ALUMNO_LABEL;
+  readonly tipos: TipoAlumno[] = ['REGULAR', 'LIBRE'];
 
   alumnos = signal<Alumno[]>([]);
-  planes = signal<Plan[]>([]);
-  categorias = signal<CategoriaLicencia[]>([]);
-  formasPago = signal<FormaPago[]>([]);
 
   // Filtros de la lista — todo client-side: ya se trae la lista completa (con su `estado`
   // calculado) de una vez, así que no hace falta ir al backend por cada tecleo.
   busquedaNombre = signal('');
   busquedaDni = signal('');
   filtroEstado = signal<EstadoAlumno | ''>('');
+  filtroTipo = signal<TipoAlumno | ''>('');
 
   alumnosFiltrados = computed(() => {
     const nombre = this.busquedaNombre().trim().toLowerCase();
     const dni = this.busquedaDni().trim().toLowerCase();
     const estado = this.filtroEstado();
+    const tipo = this.filtroTipo();
 
     return this.alumnos().filter((a) => {
       if (nombre && !a.nombre.toLowerCase().includes(nombre)) return false;
       if (dni && !(a.documentoId ?? '').toLowerCase().includes(dni)) return false;
       if (estado && a.estado !== estado) return false;
+      if (tipo && a.tipo !== tipo) return false;
       return true;
     });
   });
@@ -114,8 +82,8 @@ export class Alumnos implements OnInit {
   mostrarForm = signal(false);
   guardando = signal(false);
   error = signal<string | null>(null);
-  // null = creando un alumno nuevo; con id = editando sus datos personales (el plan/inscripción
-  // se edita desde Inscripciones, no desde acá).
+  // Alumno cuyos datos personales se están editando (el plan/inscripción se maneja desde
+  // Inscripciones, no desde acá).
   editandoId = signal<string | null>(null);
 
   // Al hacer clic en "Editar" sobre un alumno INACTIVO, se avisa primero (ver abrirEdicion) en
@@ -124,13 +92,19 @@ export class Alumnos implements OnInit {
   mostrarModalPlan = signal(false);
   alumnoParaPlan = signal<Alumno | null>(null);
 
-  nuevo: NuevoAlumnoForm = formVacio();
+  form: AlumnoForm = {
+    nombre: '',
+    documentoId: '',
+    fechaNacimiento: '',
+    telefono: '',
+    direccion: '',
+    email: '',
+    observaciones: '',
+  };
 
   constructor(
     private router: Router,
     private service: AlumnosService,
-    private planesService: PlanesService,
-    private catalogosService: CatalogosService,
   ) {}
 
   ngOnInit() {
@@ -139,22 +113,6 @@ export class Alumnos implements OnInit {
 
   cargar() {
     this.service.listar().subscribe((data) => this.alumnos.set(data));
-  }
-
-  abrirForm() {
-    this.editandoId.set(null);
-    this.nuevo = formVacio();
-    this.error.set(null);
-    this.mostrarForm.set(true);
-
-    // Se cargan recién al abrir el modal, no en ngOnInit — no hace falta pedirlos si nunca se usa.
-    this.planesService.listar().subscribe((data) => this.planes.set(data.filter((p) => p.activo)));
-    this.catalogosService
-      .listarCategorias()
-      .subscribe((data) => this.categorias.set(data.filter((c) => c.activo)));
-    this.catalogosService
-      .listarFormasPago()
-      .subscribe((data) => this.formasPago.set(data.filter((f) => f.activo)));
   }
 
   // Solo edita los datos personales del alumno — el plan/inscripción no se toca acá (ver Inscripciones).
@@ -171,7 +129,7 @@ export class Alumnos implements OnInit {
 
   private abrirFormEdicion(a: Alumno) {
     this.editandoId.set(a.id);
-    this.nuevo = alumnoAFormulario(a);
+    this.form = alumnoAFormulario(a);
     this.error.set(null);
     this.mostrarForm.set(true);
   }
@@ -197,75 +155,29 @@ export class Alumnos implements OnInit {
     if (a) this.router.navigate(['/inscripciones'], { queryParams: { alumnoId: a.id } });
   }
 
-  // Al elegir un plan, pre-llena el monto con el precio de lista (el admin puede ajustarlo después)
-  onPlanChange() {
-    const plan = this.planes().find((p) => p.id === this.nuevo.planId);
-    if (plan) this.nuevo.monto = Number(plan.precio);
-  }
-
   private datosAlumno(): CreateAlumno {
     return {
-      nombre: this.nuevo.nombre,
-      documentoId: this.nuevo.documentoId || null,
-      fechaNacimiento: this.nuevo.fechaNacimiento || null,
-      telefono: this.nuevo.telefono || null,
-      direccion: this.nuevo.direccion || null,
-      email: this.nuevo.email || null,
-      observaciones: this.nuevo.observaciones || null,
+      nombre: this.form.nombre,
+      documentoId: this.form.documentoId || null,
+      fechaNacimiento: this.form.fechaNacimiento || null,
+      telefono: this.form.telefono || null,
+      direccion: this.form.direccion || null,
+      email: this.form.email || null,
+      observaciones: this.form.observaciones || null,
     };
   }
 
   guardar() {
-    if (!this.nuevo.nombre.trim()) {
-      this.error.set('El nombre es obligatorio.');
-      return;
-    }
-
     const editId = this.editandoId();
-    if (editId) {
-      this.error.set(null);
-      this.guardando.set(true);
-      this.service.actualizar(editId, this.datosAlumno()).subscribe({
-        next: () => {
-          this.guardando.set(false);
-          this.mostrarForm.set(false);
-          this.cargar();
-        },
-        error: (err: HttpErrorResponse) => {
-          this.guardando.set(false);
-          this.error.set(err.error?.message ?? 'No se pudo actualizar el alumno.');
-        },
-      });
-      return;
-    }
-
-    // "Datos del curso"/"administrativos" son opcionales como bloque, pero si se empezó a llenar
-    // uno de sus campos, hay que completarlo entero — si no, ¿con qué plan se matricularía?
-    const algoDeCursoLleno = this.nuevo.planId || this.nuevo.categoriaId || this.nuevo.formaPagoId;
-    const cursoCompleto = this.nuevo.planId && this.nuevo.categoriaId && this.nuevo.formaPagoId;
-    if (algoDeCursoLleno && !cursoCompleto) {
-      this.error.set(
-        'Completa categoría, plan contratado y forma de pago para matricularlo ahora, o deja esa sección vacía para registrarlo sin plan todavía.',
-      );
+    if (!editId) return;
+    if (!this.form.nombre.trim()) {
+      this.error.set('El nombre es obligatorio.');
       return;
     }
 
     this.error.set(null);
     this.guardando.set(true);
-
-    const dto: CreateAlumnoConInscripcion = { alumno: this.datosAlumno() };
-
-    if (cursoCompleto) {
-      dto.inscripcion = {
-        categoriaId: this.nuevo.categoriaId,
-        planId: this.nuevo.planId,
-        fechaInicio: this.nuevo.fechaInicio,
-        monto: this.nuevo.monto,
-        formaPagoId: this.nuevo.formaPagoId,
-      };
-    }
-
-    this.service.crearConInscripcion(dto).subscribe({
+    this.service.actualizar(editId, this.datosAlumno()).subscribe({
       next: () => {
         this.guardando.set(false);
         this.mostrarForm.set(false);
@@ -273,7 +185,7 @@ export class Alumnos implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.guardando.set(false);
-        this.error.set(err.error?.message ?? 'No se pudo registrar el alumno.');
+        this.error.set(err.error?.message ?? 'No se pudo actualizar el alumno.');
       },
     });
   }

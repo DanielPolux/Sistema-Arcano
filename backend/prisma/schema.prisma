@@ -42,6 +42,15 @@ enum TipoPractica {
   CIRCUITO
 }
 
+// REGULAR: se matricula con un plan (Inscripcion). LIBRE: pide 1-2 clases sueltas desde Horarios,
+// sin inscripción ni cobro — solo nombre + celular, y sus clases cuelgan de una SolicitudLibre.
+// Enum fijo (no catálogo) porque HorariosService/AlumnosService ramifican directamente sobre él.
+// Pasa a REGULAR solo cuando se le registra una Inscripcion.
+enum TipoAlumno {
+  REGULAR
+  LIBRE
+}
+
 // Nivel de desempeño del alumno en una clase — 3 niveles, no estrellas genéricas de 1-5.
 enum NivelEvaluacion {
   INICIO
@@ -68,6 +77,7 @@ model Academia {
   categoriasLicencia CategoriaLicencia[]
   formasPago         FormaPago[]
   pagos              Pago[]
+  solicitudesLibres  SolicitudLibre[]
 
   @@map("academias")
 }
@@ -95,7 +105,7 @@ model Usuario {
 }
 
 model Alumno {
-  id              String    @id @default(cuid())
+  id              String     @id @default(cuid())
   nombre          String
   telefono        String?
   email           String?
@@ -103,9 +113,10 @@ model Alumno {
   fechaNacimiento DateTime?
   direccion       String?
   observaciones   String?
-  activo          Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  tipo            TipoAlumno @default(REGULAR)
+  activo          Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   academiaId String
   academia   Academia @relation(fields: [academiaId], references: [id])
@@ -113,11 +124,33 @@ model Alumno {
   usuarioId String?  @unique
   usuario   Usuario? @relation(fields: [usuarioId], references: [id])
 
-  clases        Clase[]
-  inscripciones Inscripcion[]
+  clases            Clase[]
+  inscripciones     Inscripcion[]
+  solicitudesLibres SolicitudLibre[]
 
   @@index([academiaId])
   @@map("alumnos")
+}
+
+// Pedido de N clases sueltas de un alumno LIBRE (el equivalente liviano de una Inscripcion, sin
+// plan ni pagos). Limita cuántas clases PROGRAMADA/COMPLETADA pueden colgar de ella; las
+// canceladas liberan cupo. Se agenda una clase a la vez: mientras le queden clases pendientes,
+// las siguientes se descuentan de esta misma solicitud (ver horarios/solicitud-libre.ts).
+model SolicitudLibre {
+  id                String   @id @default(cuid())
+  clasesSolicitadas Int
+  createdAt         DateTime @default(now())
+
+  academiaId String
+  academia   Academia @relation(fields: [academiaId], references: [id])
+
+  alumnoId String
+  alumno   Alumno @relation(fields: [alumnoId], references: [id])
+
+  clases Clase[]
+
+  @@index([alumnoId])
+  @@map("solicitudes_libres")
 }
 
 model Instructor {
@@ -187,12 +220,16 @@ model Clase {
   vehiculoId String?
   vehiculo   Vehiculo? @relation(fields: [vehiculoId], references: [id])
 
-  evaluacion Evaluacion?
+  evaluacion    Evaluacion?
   inscripcionId String?
-  inscripcion Inscripcion? @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+  inscripcion   Inscripcion? @relation(fields: [inscripcionId], references: [id], onDelete: Restrict)
+
+  // Solo para clases de alumnos LIBRE (en vez de inscripcionId) — nunca ambos a la vez.
+  solicitudLibreId String?
+  solicitudLibre   SolicitudLibre? @relation(fields: [solicitudLibreId], references: [id], onDelete: Restrict)
 
   @@index([inscripcionId])
-
+  @@index([solicitudLibreId])
   @@index([academiaId, horaInicio])
   @@index([instructorId, horaInicio])
   @@map("clases")
@@ -201,15 +238,15 @@ model Clase {
 // Evaluación del desempeño del alumno en una clase concreta — 1 a 1 con Clase,
 // la registra el instructor al marcarla como completada.
 model Evaluacion {
-  logros String?
-  porMejorar String?
-  proximaClase String?
-  revisiones RevisionEvaluacion[]
-  id            String          @id @default(cuid())
+  logros        String?
+  porMejorar    String?
+  proximaClase  String?
+  revisiones    RevisionEvaluacion[]
+  id            String               @id @default(cuid())
   nivel         NivelEvaluacion
   observaciones String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
   claseId String @unique
   clase   Clase  @relation(fields: [claseId], references: [id])
@@ -218,14 +255,15 @@ model Evaluacion {
 }
 
 model RevisionEvaluacion {
-  id String @id @default(cuid())
+  id           String     @id @default(cuid())
   evaluacionId String
-  evaluacion Evaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
-  autorId String?
-  autorNombre String
-  fecha DateTime @default(now())
-  anterior Json?
-  posterior Json
+  evaluacion   Evaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+  autorId      String?
+  autorNombre  String
+  fecha        DateTime   @default(now())
+  anterior     Json?
+  posterior    Json
+
   @@index([evaluacionId, fecha])
   @@map("revisiones_evaluacion")
 }
@@ -304,20 +342,20 @@ model FormaPago {
 // consulta) para no tener que hacer ese cálculo cada vez que se lista/lee una inscripción — el
 // cálculo compartido vive en pagos/recalcular-estado-pago.ts.
 model Inscripcion {
-  estado EstadoInscripcion @default(ACTIVA)
-  nombrePlan String
+  estado          EstadoInscripcion @default(ACTIVA)
+  nombrePlan      String
   horasViaPublica Int
-  horasCircuito Int
-  clases Clase[]
-  id          String     @id @default(cuid())
-  fechaInicio DateTime
-  monto       Decimal    @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
-  estadoPago  EstadoPago @default(PENDIENTE)
-  fechaPago   DateTime?
-  notas       String?
-  activo      Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  horasCircuito   Int
+  clases          Clase[]
+  id              String            @id @default(cuid())
+  fechaInicio     DateTime
+  monto           Decimal           @db.Decimal(10, 2) // normalmente el precio del plan, pero editable (descuentos, etc.)
+  estadoPago      EstadoPago        @default(PENDIENTE)
+  fechaPago       DateTime?
+  notas           String?
+  activo          Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   academiaId String
   academia   Academia @relation(fields: [academiaId], references: [id])
@@ -371,4 +409,3 @@ model Pago {
   @@index([inscripcionId])
   @@map("pagos")
 }
-
