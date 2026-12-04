@@ -24,7 +24,7 @@ const COLOR_POR_ESTADO: Record<EstadoClase, string> = {
   [EstadoClase.PROGRAMADA]: '#0f1f4d', // azul marino Arcano
   [EstadoClase.COMPLETADA]: '#2f9e44',
   [EstadoClase.CANCELADA]: '#adb5bd',
-  [EstadoClase.NO_ASISTIO]: '#d64545',
+  [EstadoClase.NO_ASISTIO]: '#e8590c',
 };
 
 const ESTADO_CLASE_LABEL: Record<EstadoClase, string> = {

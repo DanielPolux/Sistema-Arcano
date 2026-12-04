@@ -173,8 +173,8 @@ page('Programar y modificar clases',
      table(['Color', 'Qué significa'], [
          ['Azul marino', 'Programada: la clase está reservada y todavía no se registró su resultado.'],
          ['Verde', 'Completada: la clase se realizó y tiene su evaluación. Consume horas del plan.'],
-         ['Rojo claro', 'No asistió: el alumno faltó. No consume horas.'],
-         ['Rojo oscuro', 'Última clase del plan o del pedido libre. Avisa que con ella el alumno termina lo contratado.']
+         ['Naranja', 'No asistió: el alumno faltó. No consume horas.'],
+         ['Rojo', 'Última clase del plan o del pedido libre. Avisa que con ella el alumno termina lo contratado.']
      ], [0.26,0.74]),
      p('Las clases canceladas no aparecen en el calendario, pero se conservan en el historial y en los reportes.'),
      ('image', ('calendario.png', 330)),
