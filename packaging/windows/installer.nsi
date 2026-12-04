@@ -15,10 +15,10 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\SistemaArcano"
 RequestExecutionLevel user
 SetCompressor /FINAL zlib
-VIProductVersion "1.0.1.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey "ProductName" "Sistema Arcano"
 VIAddVersionKey "FileDescription" "Instalador local de Sistema Arcano"
-VIAddVersionKey "FileVersion" "1.0.1"
+VIAddVersionKey "FileVersion" "1.1.0"
 VIAddVersionKey "LegalCopyright" "Sistema Arcano"
 Var TestMode
 !define MUI_ABORTWARNING
@@ -83,7 +83,7 @@ Section "Instalar"
     CreateShortcut "$SMPROGRAMS\Sistema Arcano\Desinstalar.lnk" "$INSTDIR\Desinstalar.exe"
     CreateShortcut "$SMSTARTUP\Sistema Arcano.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\runtime\launch.ps1" -Background'
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "DisplayName" "Sistema Arcano"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "DisplayVersion" "1.0.0"
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "DisplayVersion" "1.1.0"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "UninstallString" '$\"$INSTDIR\Desinstalar.exe$\"'
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "NoModify" 1
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaArcano" "NoRepair" 1
