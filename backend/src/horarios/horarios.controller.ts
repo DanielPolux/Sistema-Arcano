@@ -120,7 +120,7 @@ export class HorariosController {
     @Query('alumnoId') alumnoId?: string,
     @Query('academiaId') academiaIdQuery?: string,
   ) {
-    let academiaId: string | null =
+    const academiaId: string | null =
       user.rol === Rol.SUPER_ADMIN
         ? (academiaIdQuery ?? null)
         : user.academiaId;

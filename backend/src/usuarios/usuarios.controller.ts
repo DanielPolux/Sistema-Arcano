@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -23,8 +33,12 @@ export class UsuariosController {
   }
 
   @Get()
-  findAll(@CurrentUser() user: JwtPayload, @Query('academiaId') academiaId?: string) {
-    if (user.rol === Rol.ADMIN_ACADEMIA) return this.service.findAll(user.academiaId);
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query('academiaId') academiaId?: string,
+  ) {
+    if (user.rol === Rol.ADMIN_ACADEMIA)
+      return this.service.findAll(user.academiaId);
     return this.service.findAll(academiaId ?? null);
   }
 

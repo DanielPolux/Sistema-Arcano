@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
@@ -26,7 +30,14 @@ export class UsuariosService {
         passwordHash,
         academiaId: dto.rol === Rol.SUPER_ADMIN ? null : dto.academiaId,
       },
-      select: { id: true, email: true, nombre: true, rol: true, academiaId: true, activo: true },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        rol: true,
+        academiaId: true,
+        activo: true,
+      },
     });
   }
 
@@ -34,7 +45,14 @@ export class UsuariosService {
   findAll(academiaId: string | null) {
     return this.prisma.usuario.findMany({
       where: academiaId ? { academiaId } : undefined,
-      select: { id: true, email: true, nombre: true, rol: true, academiaId: true, activo: true },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        rol: true,
+        academiaId: true,
+        activo: true,
+      },
       orderBy: { nombre: 'asc' },
     });
   }
@@ -42,7 +60,14 @@ export class UsuariosService {
   async findOne(id: string) {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id },
-      select: { id: true, email: true, nombre: true, rol: true, academiaId: true, activo: true },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        rol: true,
+        academiaId: true,
+        activo: true,
+      },
     });
     if (!usuario) throw new NotFoundException('Usuario no encontrado');
     return usuario;
@@ -53,12 +78,22 @@ export class UsuariosService {
     return this.prisma.usuario.update({
       where: { id },
       data: dto,
-      select: { id: true, email: true, nombre: true, rol: true, academiaId: true, activo: true },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        rol: true,
+        academiaId: true,
+        activo: true,
+      },
     });
   }
 
   async remove(id: string) {
     await this.findOne(id);
-    return this.prisma.usuario.update({ where: { id }, data: { activo: false } });
+    return this.prisma.usuario.update({
+      where: { id },
+      data: { activo: false },
+    });
   }
 }

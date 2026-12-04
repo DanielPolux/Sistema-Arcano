@@ -11,12 +11,14 @@ import {
 import { Transform, Type } from 'class-transformer';
 
 export class AdministradorAcademiaDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MinLength(2)
   nombre: string;
 
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail()
@@ -35,7 +37,9 @@ export class CreateAcademiaDto {
   @Type(() => AdministradorAcademiaDto)
   administrador: AdministradorAcademiaDto;
 
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MinLength(2)
   nombre: string;

@@ -44,37 +44,39 @@ export class AlumnosService {
     if (alumnos.length === 0) return [];
     const alumnoIds = alumnos.map((a) => a.id);
 
-    const [inscripcionesActivas, clases, solicitudesLibres] = await Promise.all([
-      this.prisma.inscripcion.findMany({
-        where: { alumnoId: { in: alumnoIds }, activo: true },
-        select: {
-          alumnoId: true,
-          horasViaPublica: true,
-          horasCircuito: true,
-        },
-      }),
-      this.prisma.clase.findMany({
-        where: {
-          alumnoId: { in: alumnoIds },
-          estado: { in: [EstadoClase.COMPLETADA, EstadoClase.PROGRAMADA] },
-          inscripcion: { estado: 'ACTIVA', activo: true },
-        },
-        select: {
-          alumnoId: true,
-          horaInicio: true,
-          horaFin: true,
-          estado: true,
-        },
-      }),
-      this.prisma.solicitudLibre.findMany({
-        where: { alumnoId: { in: alumnoIds } },
-        select: {
-          alumnoId: true,
-          clasesSolicitadas: true,
-          clases: { select: { estado: true } },
-        },
-      }),
-    ]);
+    const [inscripcionesActivas, clases, solicitudesLibres] = await Promise.all(
+      [
+        this.prisma.inscripcion.findMany({
+          where: { alumnoId: { in: alumnoIds }, activo: true },
+          select: {
+            alumnoId: true,
+            horasViaPublica: true,
+            horasCircuito: true,
+          },
+        }),
+        this.prisma.clase.findMany({
+          where: {
+            alumnoId: { in: alumnoIds },
+            estado: { in: [EstadoClase.COMPLETADA, EstadoClase.PROGRAMADA] },
+            inscripcion: { estado: 'ACTIVA', activo: true },
+          },
+          select: {
+            alumnoId: true,
+            horaInicio: true,
+            horaFin: true,
+            estado: true,
+          },
+        }),
+        this.prisma.solicitudLibre.findMany({
+          where: { alumnoId: { in: alumnoIds } },
+          select: {
+            alumnoId: true,
+            clasesSolicitadas: true,
+            clases: { select: { estado: true } },
+          },
+        }),
+      ],
+    );
 
     // Por alumno libre: clases pedidas aún sin agendar, y si tiene alguna programada.
     const pendientesLibres = new Map<string, number>();

@@ -1,6 +1,6 @@
 // Los mocks manuales de Prisma abajo son deliberadamente `any` (jest.fn() sin tipar) — más simple
 // que replicar los tipos de Prisma.ClaseFindManyArgs, etc. para un test unitario.
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -40,7 +40,23 @@ function crearPrismaMock() {
       findUniqueOrThrow: jest.fn(),
       create: jest.fn(),
     },
-    inscripcion: { findMany: jest.fn().mockResolvedValue([{id:'insc', horasViaPublica:10,horasCircuito:0}]), findUniqueOrThrow: jest.fn().mockResolvedValue({ id:'insc', academiaId:'academia-1', alumnoId:'alumno-1', estado:'ACTIVA', activo:true, fechaInicio:new Date('2026-01-01'), horasViaPublica:100,horasCircuito:100 }) },
+    inscripcion: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'insc', horasViaPublica: 10, horasCircuito: 0 },
+        ]),
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        id: 'insc',
+        academiaId: 'academia-1',
+        alumnoId: 'alumno-1',
+        estado: 'ACTIVA',
+        activo: true,
+        fechaInicio: new Date('2026-01-01'),
+        horasViaPublica: 100,
+        horasCircuito: 100,
+      }),
+    },
     instructor: { findMany: jest.fn() },
   };
 }
@@ -254,7 +270,11 @@ describe('HorariosService', () => {
       horaInicio: LUNES(9).toISOString(),
       horaFin: LUNES(11).toISOString(),
     };
-    const libre = { nombre: 'Juan Pérez', telefono: '987 654 321', clasesSolicitadas: 2 };
+    const libre = {
+      nombre: 'Juan Pérez',
+      telefono: '987 654 321',
+      clasesSolicitadas: 2,
+    };
 
     beforeEach(() => {
       prisma.clase.findFirst.mockResolvedValue(null);
@@ -262,7 +282,9 @@ describe('HorariosService', () => {
     });
 
     it('exige un alumno registrado o uno libre, no ambos ni ninguno', async () => {
-      await expect(service.create({ ...base })).rejects.toThrow(BadRequestException);
+      await expect(service.create({ ...base })).rejects.toThrow(
+        BadRequestException,
+      );
       await expect(
         service.create({ ...base, alumnoId: 'alumno-1', alumnoLibre: libre }),
       ).rejects.toThrow(BadRequestException);
@@ -287,7 +309,11 @@ describe('HorariosService', () => {
         },
       });
       expect(prisma.solicitudLibre.create).toHaveBeenCalledWith({
-        data: { academiaId: 'academia-1', alumnoId: 'libre-1', clasesSolicitadas: 2 },
+        data: {
+          academiaId: 'academia-1',
+          alumnoId: 'libre-1',
+          clasesSolicitadas: 2,
+        },
       });
       expect(prisma.inscripcion.findMany).not.toHaveBeenCalled();
       expect(prisma.clase.create).toHaveBeenCalledWith(
@@ -316,7 +342,11 @@ describe('HorariosService', () => {
 
       await service.create({
         ...base,
-        alumnoLibre: { ...libre, telefono: '+51 987-654-321', clasesSolicitadas: 5 },
+        alumnoLibre: {
+          ...libre,
+          telefono: '+51 987-654-321',
+          clasesSolicitadas: 5,
+        },
       });
 
       expect(prisma.alumno.create).not.toHaveBeenCalled();
@@ -329,7 +359,10 @@ describe('HorariosService', () => {
       );
       expect(prisma.clase.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ alumnoId: 'libre-1', solicitudLibreId: 'sol-1' }),
+          data: expect.objectContaining({
+            alumnoId: 'libre-1',
+            solicitudLibreId: 'sol-1',
+          }),
         }),
       );
     });
@@ -353,7 +386,11 @@ describe('HorariosService', () => {
       await service.create({ ...base, alumnoLibre: libre });
 
       expect(prisma.solicitudLibre.create).toHaveBeenCalledWith({
-        data: { academiaId: 'academia-1', alumnoId: 'libre-1', clasesSolicitadas: 2 },
+        data: {
+          academiaId: 'academia-1',
+          alumnoId: 'libre-1',
+          clasesSolicitadas: 2,
+        },
       });
       expect(prisma.clase.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -388,7 +425,9 @@ describe('HorariosService', () => {
       prisma.clase.count.mockResolvedValue(1); // su única clase ya se reagendó en otra
 
       await expect(
-        service.update('clase-1', 'academia-1', { estado: EstadoClase.PROGRAMADA }),
+        service.update('clase-1', 'academia-1', {
+          estado: EstadoClase.PROGRAMADA,
+        }),
       ).rejects.toThrow('ya tiene agendadas');
       expect(prisma.clase.update).not.toHaveBeenCalled();
     });
@@ -804,7 +843,10 @@ describe('HorariosService', () => {
         .mockResolvedValueOnce([
           clase('c3', { inscripcionId: 'insc', inscripcion: plan }),
           clase('c5', { inscripcionId: 'insc', inscripcion: plan }),
-          clase('l1', { solicitudLibreId: 'sol', solicitudLibre: { clasesSolicitadas: 2 } }),
+          clase('l1', {
+            solicitudLibreId: 'sol',
+            solicitudLibre: { clasesSolicitadas: 2 },
+          }),
           clase('cancelada', {
             inscripcionId: 'insc',
             inscripcion: plan,
@@ -814,12 +856,20 @@ describe('HorariosService', () => {
         // 2) todas las clases vigentes de esos planes/pedidos, en orden de fecha
         .mockResolvedValueOnce(
           ['c1', 'c2', 'c3', 'c4', 'c5']
-            .map((id) => ({ id, inscripcionId: 'insc', solicitudLibreId: null }))
-            .concat([{ id: 'l1', inscripcionId: null, solicitudLibreId: 'sol' }] as never),
+            .map((id) => ({
+              id,
+              inscripcionId: 'insc',
+              solicitudLibreId: null,
+            }))
+            .concat([
+              { id: 'l1', inscripcionId: null, solicitudLibreId: 'sol' },
+            ] as never),
         );
 
       const r = await service.findSemana('academia-1', LUNES(0), LUNES(23));
-      const porId = Object.fromEntries(r.map((c) => [c.id, [c.numeroClase, c.totalClases]]));
+      const porId = Object.fromEntries(
+        r.map((c) => [c.id, [c.numeroClase, c.totalClases]]),
+      );
 
       expect(porId).toEqual({
         c3: [3, 5],

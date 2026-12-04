@@ -164,8 +164,10 @@ export class ProgramacionService {
     );
     for (const [id, c] of this.cache)
       if (c.vence < Date.now()) this.cache.delete(id);
-    if (this.cache.size >= 50)
-      this.cache.delete(this.cache.keys().next().value!);
+    if (this.cache.size >= 50) {
+      const [masViejo] = this.cache.keys();
+      this.cache.delete(masViejo);
+    }
     this.cache.set(dato.id, {
       usuario: user.sub,
       academiaId,

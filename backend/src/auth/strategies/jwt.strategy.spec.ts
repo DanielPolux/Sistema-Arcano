@@ -44,14 +44,12 @@ describe('Revocación de acceso', () => {
   it('mantiene el acceso válido y toma los permisos actuales de la base', async () => {
     const prisma = {
       usuario: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'u',
-            ...payload,
-            activo: true,
-            instructor: { activo: true, academiaId: 'a' },
-          }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'u',
+          ...payload,
+          activo: true,
+          instructor: { activo: true, academiaId: 'a' },
+        }),
       },
     } as unknown as PrismaService;
     const estrategia = new JwtStrategy(

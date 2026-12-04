@@ -40,7 +40,9 @@ describe('Accesos y aislamiento de instructores', () => {
       prisma,
       service: new InstructoresService(
         prisma as unknown as PrismaService,
-        { hashPassword: async () => 'hash' } as AuthService,
+        {
+          hashPassword: jest.fn().mockResolvedValue('hash'),
+        } as unknown as AuthService,
       ),
     };
   }

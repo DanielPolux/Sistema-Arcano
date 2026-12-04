@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -16,24 +26,42 @@ export class CategoriasLicenciaController {
   constructor(private service: CategoriasLicenciaService) {}
 
   @Post()
-  create(@Body() dto: CreateCategoriaLicenciaDto, @CurrentUser() user: JwtPayload) {
+  create(
+    @Body() dto: CreateCategoriaLicenciaDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
     if (user.rol === Rol.ADMIN_ACADEMIA) dto.academiaId = user.academiaId!;
     return this.service.create(dto);
   }
 
   @Get()
-  findAll(@CurrentUser() user: JwtPayload, @Query('academiaId') academiaId?: string) {
-    if (user.rol === Rol.SUPER_ADMIN) return this.service.findAll(academiaId ?? null);
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query('academiaId') academiaId?: string,
+  ) {
+    if (user.rol === Rol.SUPER_ADMIN)
+      return this.service.findAll(academiaId ?? null);
     return this.service.findAll(user.academiaId);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateCategoriaLicenciaDto, @CurrentUser() user: JwtPayload) {
-    return this.service.update(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateCategoriaLicenciaDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.service.update(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+      dto,
+    );
   }
 
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.service.remove(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    return this.service.remove(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
   }
 }

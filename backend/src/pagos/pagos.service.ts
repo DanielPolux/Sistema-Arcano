@@ -34,7 +34,12 @@ export class PagosService {
       include: {
         academia: { select: { nombre: true, direccion: true, telefono: true } },
         formaPago: { select: { nombre: true } },
-        inscripcion: { select: { nombrePlan: true, alumno: { select: { nombre: true, documentoId: true } } } },
+        inscripcion: {
+          select: {
+            nombrePlan: true,
+            alumno: { select: { nombre: true, documentoId: true } },
+          },
+        },
       },
     });
     if (!pago) throw new NotFoundException('Pago no encontrado');

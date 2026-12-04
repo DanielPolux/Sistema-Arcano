@@ -110,7 +110,17 @@ export function programacionPdf(dato: ProgramacionDia): Promise<Buffer> {
           );
           y += hh;
         }
-        celda(`${inicio} / ${fin}`, 25, y, 120, alto, '#f1f5f9', '#172534', true, 13);
+        celda(
+          `${inicio} / ${fin}`,
+          25,
+          y,
+          120,
+          alto,
+          '#f1f5f9',
+          '#172534',
+          true,
+          13,
+        );
         textos.forEach((t, n) =>
           celda(
             t,

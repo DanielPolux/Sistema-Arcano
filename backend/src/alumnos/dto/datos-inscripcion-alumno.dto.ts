@@ -1,4 +1,10 @@
-import { IsDateString, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 
 /** Igual que CreateInscripcionDto pero sin alumnoId/academiaId — van implícitos: el alumno se
  * crea en la misma llamada y la academia sale del usuario autenticado. estadoPago/fechaPago

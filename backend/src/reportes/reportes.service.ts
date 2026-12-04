@@ -4,22 +4,8 @@ import {
   validarRangoInstantes,
 } from './fechas-reporte';
 import { Injectable } from '@nestjs/common';
-import { EstadoClase, EstadoPago } from '@prisma/client';
+import { EstadoClase } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-
-function inicioDelDia(fecha: Date): Date {
-  const d = new Date(fecha);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function inicioDeSemana(fecha: Date): Date {
-  const d = inicioDelDia(fecha);
-  const dia = d.getDay();
-  const diff = d.getDate() - dia + (dia === 0 ? -6 : 1); // lunes de esta semana
-  d.setDate(diff);
-  return d;
-}
 
 @Injectable()
 export class ReportesService {
@@ -228,7 +214,7 @@ export class ReportesService {
       select: { horaInicio: true, horaFin: true, estado: true },
     });
 
-    // Empieza en lunes (igual que el resto de la app, ver inicioDeSemana) y termina en domingo —
+    // Empieza en lunes (igual que el resto de la app) y termina en domingo —
     // la academia ya trabaja los 7 días (ver HorariosService), así que domingo no se descarta.
     const dias = [
       'Lunes',

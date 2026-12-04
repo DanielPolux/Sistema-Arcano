@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateFormaPagoDto } from './dto/create-forma-pago.dto';
 import { UpdateFormaPagoDto } from './dto/update-forma-pago.dto';
@@ -17,7 +21,9 @@ export class FormasPagoService {
 
   create(dto: CreateFormaPagoDto) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
-    return this.prisma.formaPago.create({ data: { ...dto, academiaId: dto.academiaId } });
+    return this.prisma.formaPago.create({
+      data: { ...dto, academiaId: dto.academiaId },
+    });
   }
 
   findAll(academiaId: string | null) {
@@ -43,6 +49,9 @@ export class FormasPagoService {
 
   async remove(id: string, academiaId: string | null) {
     await this.findOne(id, academiaId);
-    return this.prisma.formaPago.update({ where: { id }, data: { activo: false } });
+    return this.prisma.formaPago.update({
+      where: { id },
+      data: { activo: false },
+    });
   }
 }

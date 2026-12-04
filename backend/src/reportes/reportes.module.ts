@@ -8,6 +8,10 @@ import { GenerarReportesController } from './generar-reportes.controller';
 
 @Module({
   providers: [ReportesService, GeneradorReportesService, ProgramacionService],
-  controllers: [ReportesController, GenerarReportesController, ProgramacionController],
+  controllers: [
+    ReportesController,
+    GenerarReportesController,
+    ProgramacionController,
+  ],
 })
 export class ReportesModule {}

@@ -542,8 +542,10 @@ export class GeneradorReportesService {
     for (const [id, item] of this.cache)
       if (new Date(item.reporte.vence).getTime() < Date.now())
         this.cache.delete(id);
-    while (this.cache.size >= 50)
-      this.cache.delete(this.cache.keys().next().value!);
+    for (const masViejo of this.cache.keys()) {
+      if (this.cache.size < 50) break;
+      this.cache.delete(masViejo);
+    }
     this.cache.set(reporte.id, { autorId: user.sub, academiaId, reporte });
     return reporte;
   }

@@ -31,8 +31,12 @@ export class PagosController {
   @Get(':id/comprobante')
   @Header('Cache-Control', 'no-store')
   async comprobante(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    if (user.rol !== Rol.SUPER_ADMIN && !user.academiaId) throw new ForbiddenException('Academia requerida');
-    const pago = await this.service.obtenerComprobante(id, user.rol === Rol.SUPER_ADMIN ? null : user.academiaId);
+    if (user.rol !== Rol.SUPER_ADMIN && !user.academiaId)
+      throw new ForbiddenException('Academia requerida');
+    const pago = await this.service.obtenerComprobante(
+      id,
+      user.rol === Rol.SUPER_ADMIN ? null : user.academiaId,
+    );
     return new StreamableFile(await comprobantePago(pago), {
       type: 'application/pdf',
       disposition: `attachment; filename="Pago-${pago.id}.pdf"`,

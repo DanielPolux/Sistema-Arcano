@@ -82,7 +82,11 @@ describe('Consistencia de alumnos', () => {
 
     // Pidió 1 y ya la dictó: nada pendiente ni programado → inactivo.
     prisma.solicitudLibre.findMany.mockResolvedValue([
-      { alumnoId: 'a', clasesSolicitadas: 1, clases: [{ estado: 'COMPLETADA' }] },
+      {
+        alumnoId: 'a',
+        clasesSolicitadas: 1,
+        clases: [{ estado: 'COMPLETADA' }],
+      },
     ]);
     expect((await service.findAll('academia'))[0]).toMatchObject({
       estado: 'INACTIVO',
