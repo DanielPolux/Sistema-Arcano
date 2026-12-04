@@ -93,101 +93,58 @@
           </label>
         }
       } @else {
-        <label>
-          Alumno
-          @if (alumnoFijo) {
-            <input type="text" [value]="alumnoFijo.nombre" disabled />
-          } @else {
-            <select
-              [disabled]="modo !== 'crear'"
-              name="alumnoId"
-              [(ngModel)]="formData.alumnoId"
-              (ngModelChange)="onFiltroSlotCambiado()"
-              required
-            >
-              <option value="" disabled>Selecciona un alumno</option>
-              @for (a of alumnosSeleccionables(); track a.id) {
-                <option [value]="a.id">{{ a.nombre }}{{ a.tipo === 'LIBRE' ? ' (libre)' : '' }}</option>
-              }
-            </select>
-          }
-        </label>
-
-        @if (modo === 'crear') {
-          <label
-            >Plan contratado
-            <select name="inscripcionId" [(ngModel)]="inscripcionId" required>
-              <option value="" disabled>Selecciona una inscripción</option>
-              @for (i of inscripcionesDisponibles(); track i.id) {
-                <option [value]="i.id">
-                  {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }} ·
-                  {{ i.horasDisponibles }}h disponibles
-                </option>
-              }
-            </select>
-          </label>
-          @if (cargaInscripciones.cargando()) {
-            <p>Cargando planes...</p>
-          }
-          @if (cargaInscripciones.error()) {
-            <p role="alert">{{ cargaInscripciones.error() }}</p>
-            <button type="button" (click)="reintentarPlanes()">Reintentar</button>
-          }
-        } @else if (clase?.solicitudLibre; as sol) {
-          <p class="aviso-libre">
-            <strong>Alumno libre</strong>
-            @if (clase?.alumno?.telefono) {
-              · Cel. {{ clase?.alumno?.telefono }}
+      <label>
+        Alumno
+        @if (alumnoFijo) {
+          <input type="text" [value]="alumnoFijo.nombre" disabled />
+        } @else {
+          <select
+            [disabled]="modo !== 'crear'"
+            name="alumnoId"
+            [(ngModel)]="formData.alumnoId"
+            (ngModelChange)="onFiltroSlotCambiado()"
+            required
+          >
+            <option value="" disabled>Selecciona un alumno</option>
+            @for (a of alumnosSeleccionables(); track a.id) {
+              <option [value]="a.id">{{ a.nombre }}{{ a.tipo === 'LIBRE' ? ' (libre)' : '' }}</option>
             }
-            · pidió {{ sol.clasesSolicitadas }} clase(s)
-          </p>
-        } @else {
-          <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
+          </select>
         }
+      </label>
+
+      @if (modo === 'crear') {
+        <label
+          >Plan contratado
+          <select name="inscripcionId" [(ngModel)]="inscripcionId" required>
+            <option value="" disabled>Selecciona una inscripción</option>
+            @for (i of inscripcionesDisponibles(); track i.id) {
+              <option [value]="i.id">
+                {{ i.nombrePlan }} · {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }} ·
+                {{ i.horasDisponibles }}h disponibles
+              </option>
+            }
+          </select>
+        </label>
+        @if (cargaInscripciones.cargando()) {
+          <p>Cargando planes...</p>
+        }
+        @if (cargaInscripciones.error()) {
+          <p role="alert">{{ cargaInscripciones.error() }}</p>
+          <button type="button" (click)="reintentarPlanes()">Reintentar</button>
+        }
+      } @else if (clase?.solicitudLibre; as sol) {
+        <p class="aviso-libre">
+          <strong>Alumno libre</strong>
+          @if (clase?.alumno?.telefono) {
+            · Cel. {{ clase?.alumno?.telefono }}
+          }
+          · pidió {{ sol.clasesSolicitadas }} clase(s)
+        </p>
+      } @else {
+        <p>Plan: {{ clase?.inscripcion?.nombrePlan || 'Historial sin inscripción asignada' }}</p>
       }
-
-      <label>
-        Instructor
-        <select
-          name="instructorId"
-          [(ngModel)]="formData.instructorId"
-          (ngModelChange)="onInstructorCambiado()"
-          required
-        >
-          <option value="" disabled>Selecciona un instructor</option>
-          @for (i of instructoresLibres(); track i.id) {
-            <option [value]="i.id">{{ i.nombre }}</option>
-          }
-        </select>
-        @if (instructores().length && !instructoresLibres().length) {
-          <span class="ayuda-campo aviso-ocupado">Todos los instructores están ocupados en ese horario — elige otra hora.</span>
-        } @else {
-          <span class="ayuda-campo">Solo se muestran los instructores y vehículos libres en la fecha y hora elegidas.</span>
-        }
-      </label>
-
-      <label>
-        Vehículo (opcional)
-        <select
-          name="vehiculoId"
-          [(ngModel)]="formData.vehiculoId"
-          (ngModelChange)="onFiltroSlotCambiado()"
-        >
-          <option value="">Sin asignar</option>
-          @for (v of vehiculosLibres(); track v.id) {
-            <option [value]="v.id">{{ v.placa }}</option>
-          }
-        </select>
-      </label>
-
-      <label>
-        Tipo de práctica
-        <select name="tipoPractica" [(ngModel)]="formData.tipoPractica">
-          @for (t of tiposPractica; track t) {
-            <option [value]="t">{{ tipoPracticaLabel[t] }}</option>
-          }
-        </select>
-      </label>
+      }
 
       <label>
         Fecha
@@ -202,12 +159,7 @@
       </label>
       <label>
         Horario
-        <select
-          name="horaInicio"
-          [(ngModel)]="formData.horaInicio"
-          (ngModelChange)="actualizarRecursosLibres()"
-          required
-        >
+        <select name="horaInicio" [(ngModel)]="formData.horaInicio" (ngModelChange)="onFiltroSlotCambiado()" required>
           <option [ngValue]="''" disabled>Selecciona un horario</option>
           @for (s of opcionesSlot; track s.valor) {
             <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
@@ -217,11 +169,55 @@
           <span class="ayuda-campo">Comprobando disponibilidad…</span>
         } @else {
           <span class="ayuda-campo"
-            >Las clases duran 2 horas fijas (1 a 2pm es el refrigerio); solo se muestran los
-            horarios libres para el alumno, instructor y vehículo elegidos.</span
+            >Las clases duran 2 horas fijas (13:00–14:00 es el refrigerio); solo se muestran los
+            horarios libres para el alumno. Los instructores y vehículos se filtran según la hora elegida.</span
           >
         }
       </label>
+      @if (modo === 'crear') {
+        @if (cargandoRecursos()) { <p>Comprobando instructores y vehículos libres…</p> }
+        @if (errorRecursos()) { <p role="alert">{{ errorRecursos() }}</p><button type="button" (click)="actualizarRecursos()">Reintentar disponibilidad</button> }
+        @if (!cargandoRecursos() && !errorRecursos() && !instructoresDisponibles().length) { <p>No hay instructores disponibles. Selecciona otra fecha u hora.</p> }
+      }
+      <label>
+        Instructor
+        <select
+          name="instructorId"
+          [(ngModel)]="formData.instructorId"
+          [disabled]="modo === 'crear' && (cargandoRecursos() || !formData.fecha || formData.horaInicio === '')"
+          (ngModelChange)="onInstructorCambiado()"
+          required
+        >
+          <option value="" disabled>Selecciona un instructor</option>
+          @for (i of instructoresDisponibles(); track i.id) {
+            <option [value]="i.id">{{ i.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Vehículo (opcional)
+        <select
+          name="vehiculoId"
+          [(ngModel)]="formData.vehiculoId"
+          (ngModelChange)="onVehiculoCambiado()"
+        >
+          <option value="">Sin asignar</option>
+          @for (v of vehiculosDisponibles(); track v.id) {
+            <option [value]="v.id">{{ v.placa }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Tipo de práctica
+        <select name="tipoPractica" [(ngModel)]="formData.tipoPractica">
+          @for (t of tiposPractica; track t) {
+            <option [value]="t">{{ tipoPracticaLabel[t] }}</option>
+          }
+        </select>
+      </label>
+
     }
 
     @if (modo !== 'crear') {

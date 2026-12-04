@@ -128,10 +128,10 @@ Prisma schema.
 
 ### Horarios (scheduling) — the core domain logic
 `HorariosService` (`backend/src/horarios/horarios.service.ts`) is the most important file.
-**Classes always last exactly 2 hours and start on the hour, any hour from 6am to 8pm that doesn't
+**Classes always last exactly 2 hours and start on the hour, any hour from 05:00 to 22:00 that doesn't
 cross the 1–2pm lunch break** — there is no fixed handful of blocks; `HORAS_INICIO_VALIDAS` is
 *generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/`HORA_CIERRE`/`ALMUERZO_INICIO`/
-`ALMUERZO_FIN` (currently `[6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18]`), all 7 days of the week
+`ALMUERZO_FIN` (currently `[5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20]`; the UI uses 24h format), all 7 days of the week
 (Sunday included) — enforced by `validarHorarioLaboral`, which also checks `horaInicio < horaFin`.
 `rechazarSiEsPasado` separately blocks scheduling into the past. Both are skipped in `update()`
 when the resubmitted horario doesn't actually change (`seMueveElHorario`) — the edit form always

@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./shared/layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
     children: [
+      { path: 'programacion', loadComponent: () => import('./features/reportes/programacion').then(m => m.Programacion), canActivate: [roleGuard([Rol.ADMIN_ACADEMIA])] },
+      {
+        path: 'reportes',
+        loadComponent: () => import('./features/reportes/reportes').then(m => m.Reportes),
+        canActivate: [roleGuard([Rol.ADMIN_ACADEMIA])],
+      },
       {
         path: 'academias',
         loadComponent: () => import('./features/academias/academias').then(m => m.Academias),

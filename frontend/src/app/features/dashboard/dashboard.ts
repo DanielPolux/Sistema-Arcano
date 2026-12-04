@@ -56,7 +56,7 @@ export class Dashboard implements OnInit {
     const r = this.resumen();
     if (!r) return [];
     return [
-      { label: 'Alumnos activos', value: r.alumnosActivos },
+      { label: 'Alumnos con horas disponibles', value: r.alumnosActivos },
       { label: 'Instructores activos', value: r.instructoresActivos },
       { label: 'Clases hoy', value: r.clasesHoy },
       { label: 'Clases esta semana', value: r.clasesSemana },
@@ -118,8 +118,8 @@ export class Dashboard implements OnInit {
 
   ngOnInit() {
     this.reportesService.resumen().subscribe((data) => this.resumen.set(data));
-    this.instructoresService.listar().subscribe((data) => this.instructores.set(data.filter((i) => i.activo)));
-    this.vehiculosService.listar().subscribe((data) => this.vehiculos.set(data.filter((v) => v.activo)));
+    this.instructoresService.listar().subscribe((data) => this.instructores.set(data));
+    this.vehiculosService.listar().subscribe((data) => this.vehiculos.set(data));
     this.cargarAnalisis();
   }
 
@@ -130,11 +130,20 @@ export class Dashboard implements OnInit {
 
   cargarAnalisis() {
     const { desde, hasta } = this.rangoFechas();
-    const filtros = { instructorId: this.filtroInstructorId() || undefined, vehiculoId: this.filtroVehiculoId() || undefined };
+    const filtros = {
+      instructorId: this.filtroInstructorId() || undefined,
+      vehiculoId: this.filtroVehiculoId() || undefined,
+    };
 
-    this.reportesService.horasPorInstructor(desde, hasta, filtros).subscribe((data) => this.horasInstructores.set(data));
-    this.reportesService.usoPorVehiculo(desde, hasta, filtros).subscribe((data) => this.usoVehiculos.set(data));
-    this.reportesService.ocupacionSemanal(desde, hasta, filtros).subscribe((data) => this.ocupacion.set(data));
+    this.reportesService
+      .horasPorInstructor(desde, hasta, filtros)
+      .subscribe((data) => this.horasInstructores.set(data));
+    this.reportesService
+      .usoPorVehiculo(desde, hasta, filtros)
+      .subscribe((data) => this.usoVehiculos.set(data));
+    this.reportesService
+      .ocupacionSemanal(desde, hasta, filtros)
+      .subscribe((data) => this.ocupacion.set(data));
   }
 
   formatoMonto(monto: number): string {

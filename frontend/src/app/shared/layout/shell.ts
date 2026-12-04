@@ -38,6 +38,8 @@ export class Shell {
       instructores: 'Instructores',
       planes: 'Planes',
       catalogos: 'Catálogos',
+      reportes: 'Reportes',
+      programacion: 'Programación diaria',
       academias: 'Academias',
     };
     return labels[this.ruta().split('/')[1]?.split('?')[0]] ?? 'Gestión académica';

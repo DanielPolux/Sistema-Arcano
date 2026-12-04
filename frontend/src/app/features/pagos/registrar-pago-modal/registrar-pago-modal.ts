@@ -5,6 +5,7 @@ import { PagosService } from '../../../core/services/pagos.service';
 import { CatalogosService } from '../../../core/services/catalogos.service';
 import { FormaPago } from '../../../core/models/catalogo.model';
 import { Pago } from '../../../core/models/pago.model';
+import { descargarArchivo } from '../../../shared/utils/descargar-archivo';
 
 /** "Hoy" en fecha local (yyyy-MM-dd) — ver nota de zona horaria en inscripciones.ts. */
 function hoyLocal(): string {
@@ -36,6 +37,7 @@ export class RegistrarPagoModal implements OnInit {
   formasPago = signal<FormaPago[]>([]);
   guardando = signal(false);
   error = signal<string | null>(null);
+  pagoRegistrado = signal<Pago | null>(null);
 
   monto = 0;
   fecha = hoyLocal();
@@ -54,11 +56,33 @@ export class RegistrarPagoModal implements OnInit {
   }
 
   cerrar() {
-    if (!this.guardando()) this.cerrado.emit();
+    if (this.guardando()) return;
+    const pago = this.pagoRegistrado();
+    if (pago) this.guardado.emit(pago);
+    else this.cerrado.emit();
+  }
+
+  descargarComprobante() {
+    const pago = this.pagoRegistrado();
+    if (!pago) return;
+    this.guardando.set(true);
+    this.error.set(null);
+    this.pagosService.comprobante(pago.id).subscribe({
+      next: blob => {
+        descargarArchivo(blob, `Pago-${pago.id}.pdf`);
+        this.guardando.set(false);
+        this.guardado.emit(pago);
+      },
+      error: () => {
+        this.guardando.set(false);
+        this.error.set('El pago ya está registrado. No se pudo descargar el PDF. Puedes reintentar la descarga o cerrar y obtenerlo desde Pagos; no registres otro abono.');
+      },
+    });
   }
 
   guardar() {
     if (this.guardando()) return;
+    if (this.pagoRegistrado()) { this.descargarComprobante(); return; }
     if (this.saldoPendiente !== null && this.monto > this.saldoPendiente) { this.error.set('El monto supera el saldo pendiente.'); return; }
     if (this.monto <= 0) {
       this.error.set('El monto debe ser mayor a 0.');
@@ -82,8 +106,8 @@ export class RegistrarPagoModal implements OnInit {
       })
       .subscribe({
         next: (pago) => {
-          this.guardando.set(false);
-          this.guardado.emit(pago);
+          this.pagoRegistrado.set(pago);
+          this.descargarComprobante();
         },
         error: (err: HttpErrorResponse) => {
           this.guardando.set(false);

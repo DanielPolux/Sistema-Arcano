@@ -28,6 +28,19 @@ const INCLUDE_RELACIONES = {
 export class PagosService {
   constructor(private prisma: PrismaService) {}
 
+  async obtenerComprobante(id: string, academiaId: string | null) {
+    const pago = await this.prisma.pago.findFirst({
+      where: { id, ...(academiaId ? { academiaId } : {}) },
+      include: {
+        academia: { select: { nombre: true, direccion: true, telefono: true } },
+        formaPago: { select: { nombre: true } },
+        inscripcion: { select: { nombrePlan: true, alumno: { select: { nombre: true, documentoId: true } } } },
+      },
+    });
+    if (!pago) throw new NotFoundException('Pago no encontrado');
+    return pago;
+  }
+
   /** Crea el pago y recalcula el estado de la inscripción en la misma transacción. */
   async registrar(academiaId: string, dto: CreatePagoDto) {
     return this.prisma.$transaction(async (tx) => {

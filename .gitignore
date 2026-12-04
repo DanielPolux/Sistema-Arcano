@@ -8,6 +8,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+.build/
+entrega/
 
 # Cada subproyecto (backend/, frontend/) trae su propio .gitignore
 # para node_modules, dist, .env, etc.

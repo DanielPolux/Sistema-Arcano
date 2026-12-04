@@ -23,17 +23,12 @@
   @if (resumen(); as r) {
     <section class="paneles">
       <div class="panel">
-        <h2>Ingresos de inscripciones activas</h2>
+        <h2>Cobros acumulados y saldo actual</h2>
         <ul class="chips">
           <li class="chip chip-good">
             <span class="icono" aria-hidden="true">✓</span>
             <span class="texto">Pagado</span>
             <span class="monto">{{ formatoMonto(r.ingresos.pagado) }}</span>
-          </li>
-          <li class="chip chip-warning">
-            <span class="icono" aria-hidden="true">◐</span>
-            <span class="texto">Parcial</span>
-            <span class="monto">{{ formatoMonto(r.ingresos.parcial) }}</span>
           </li>
           <li class="chip chip-critical">
             <span class="icono" aria-hidden="true">!</span>
@@ -45,21 +40,8 @@
 
       <div class="panel">
         <h2>Horas dictadas este mes</h2>
-        <div
-          class="meter"
-          role="meter"
-          [attr.aria-valuenow]="porcentajeHoras()"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <div class="meter-track">
-            <div class="meter-fill" [style.width.%]="porcentajeHoras()"></div>
-          </div>
-          <p class="meter-detalle">
-            {{ r.horas.realizadasMes }} de {{ r.horas.contratadas }} horas contratadas activas
-            <strong>({{ porcentajeHoras() }}%)</strong>
-          </p>
-        </div>
+        <p class="meter-detalle"><strong>{{ r.horas.realizadasMes }} horas</strong> dictadas en el mes hasta hoy.</p>
+        <p>{{ r.horas.contratadas }} horas contratadas en las inscripciones activas (total de contratos).</p>
       </div>
     </section>
   }
@@ -216,7 +198,7 @@
 
       <div class="panel">
         <div class="panel-header">
-          <h2>Ocupación por día</h2>
+          <h2>Clases por día</h2>
           <button
             type="button"
             class="link"

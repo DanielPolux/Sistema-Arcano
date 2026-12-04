@@ -17,12 +17,12 @@
 
     <label>
       Monto (S/)
-      <input [disabled]="guardando()" type="number" name="monto" min="0.01" [attr.max]="saldoPendiente" step="0.01" [(ngModel)]="monto" required />
+      <input [disabled]="guardando() || !!pagoRegistrado()" type="number" name="monto" min="0.01" [attr.max]="saldoPendiente" step="0.01" [(ngModel)]="monto" required />
     </label>
 
     <label>
       Forma de pago
-      <select [disabled]="guardando()" name="formaPagoId" [(ngModel)]="formaPagoId" required>
+      <select [disabled]="guardando() || !!pagoRegistrado()" name="formaPagoId" [(ngModel)]="formaPagoId" required>
         <option value="" disabled>Selecciona una forma de pago</option>
         @for (f of formasPago(); track f.id) {
           <option [value]="f.id">{{ f.nombre }}</option>
@@ -32,12 +32,12 @@
 
     <label>
       Fecha
-      <input [disabled]="guardando()" type="date" name="fecha" [(ngModel)]="fecha" />
+      <input [disabled]="guardando() || !!pagoRegistrado()" type="date" name="fecha" [(ngModel)]="fecha" />
     </label>
 
     <label>
       Notas
-      <textarea [disabled]="guardando()" name="notas" rows="2" [(ngModel)]="notas"></textarea>
+      <textarea [disabled]="guardando() || !!pagoRegistrado()" name="notas" rows="2" [(ngModel)]="notas"></textarea>
     </label>
 
     @if (error()) {
@@ -47,7 +47,7 @@
     <div class="acciones">
       <button type="button" (click)="cerrar()" [disabled]="guardando()">Cerrar</button>
       <button type="submit" class="btn-primario" [disabled]="guardando()">
-        {{ guardando() ? 'Guardando...' : 'Registrar pago' }}
+        {{ guardando() ? (pagoRegistrado() ? 'Descargando PDF…' : 'Guardando…') : (pagoRegistrado() ? 'Reintentar PDF' : 'Registrar pago y descargar PDF') }}
       </button>
     </div>
   </form>

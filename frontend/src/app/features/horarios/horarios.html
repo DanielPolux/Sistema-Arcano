@@ -1,7 +1,7 @@
 <div class="horarios-page">
   <app-page-header
     titulo="Horario semanal"
-    subtitulo="Todos los días, 6:00am – 8:00pm. Selecciona un espacio libre para agendar una clase."
+    subtitulo="Todos los días, 05:00 – 22:00. Selecciona un espacio libre para agendar una clase."
   >
     <svg icon viewBox="0 0 24 24">
       <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -20,6 +20,7 @@
             }
           </select>
         </label>
+        <a routerLink="/programacion">Programación diaria</a>
         <button (click)="abrirCrear()">+ Nueva clase</button>
       </ng-container>
     }
@@ -34,8 +35,8 @@
     <div class="detalle-overlay" (click)="cerrarDetalle()">
       <div class="detalle-card" (click)="$event.stopPropagation()">
         <h2>{{ info.event.title }}</h2>
-        <p><strong>Inicio:</strong> {{ info.event.start | date: 'short' }}</p>
-        <p><strong>Fin:</strong> {{ info.event.end | date: 'short' }}</p>
+        <p><strong>Inicio:</strong> {{ info.event.start | date: 'dd/MM/yyyy HH:mm' }}</p>
+        <p><strong>Fin:</strong> {{ info.event.end | date: 'dd/MM/yyyy HH:mm' }}</p>
         <p><strong>Estado:</strong> {{ info.event.extendedProps['clase'].estado }}</p>
         <p><strong>Práctica:</strong> {{ $any(tipoPracticaLabel)[info.event.extendedProps['clase'].tipoPractica] }}</p>
         @if (info.event.extendedProps['clase'].vehiculo) {

@@ -1,0 +1,238 @@
+<app-page-header
+  titulo="Reportes"
+  subtitulo="Consulta la información de la academia y descarga el mismo resultado en Excel o PDF."
+>
+  <svg icon viewBox="0 0 24 24">
+    <path d="M5 3h10l4 4v14H5z" />
+    <path d="M8 16v-4m4 4V9m4 7v-6" />
+  </svg>
+<a actions routerLink="/programacion">Programación diaria de instructores</a>
+</app-page-header>
+<section class="panel">
+  <form (ngSubmit)="generar()">
+    <label class="tipo"
+      >Tipo de reporte<select name="tipo" [(ngModel)]="tipo" (ngModelChange)="cambiarTipo()">
+        @for (t of tipos; track t.valor) {
+          <option [value]="t.valor">{{ t.nombre }}</option>
+        }
+      </select></label
+    >
+    @if (auth.usuario()?.rol === 'SUPER_ADMIN') {
+      <label
+        >Academia<select
+          name="academia"
+          [(ngModel)]="academiaId"
+          (ngModelChange)="cambiarAcademia()"
+        >
+          <option value="">Todas las academias</option>
+          @for (a of academias(); track a.id) {
+            <option [value]="a.id">{{ a.nombre }}{{ a.activo ? '' : ' (inactiva)' }}</option>
+          }
+        </select></label
+      >
+    }
+    <label
+      >Desde<input
+        type="date"
+        name="desde"
+        [(ngModel)]="desde"
+        (ngModelChange)="invalidar()"
+        required
+    /></label>
+    <label
+      >Hasta<input
+        type="date"
+        name="hasta"
+        [(ngModel)]="hasta"
+        (ngModelChange)="invalidar()"
+        required
+    /></label>
+    <p class="ayuda">
+      {{ descripcion() }}
+      @if (tipo === 'saldos' || tipo === 'planes') {
+        El período corresponde al inicio de la inscripción. Los saldos y estados son actuales.
+      } @else if (tipo === 'cobros') {
+        Se utiliza la fecha del pago.
+      } @else {
+        Se utiliza la fecha de la clase, en horario de Perú.
+      }
+    </p>
+    <label
+      >Alumno / DNI<input
+        name="busqueda"
+        [(ngModel)]="busqueda"
+        (ngModelChange)="invalidar()"
+        placeholder="Nombre o documento"
+        maxlength="100"
+    /></label>
+    <label
+      >Inscripción<select
+        name="inscripcion"
+        [(ngModel)]="inscripcionId"
+        (ngModelChange)="invalidar()"
+      >
+        <option value="">Todas</option>
+        @for (i of inscripciones(); track i.id) {
+          <option [value]="i.id">
+            {{ i.alumno?.nombre }} · {{ i.nombrePlan }} ·
+            {{ i.fechaInicio | date: 'dd/MM/yyyy' : 'UTC' }}
+          </option>
+        }
+      </select></label
+    >
+    @if (tipo === 'cobros') {
+      <label
+        >Forma de pago<select name="forma" [(ngModel)]="formaPagoId" (ngModelChange)="invalidar()">
+          <option value="">Todas</option>
+          @for (f of formas(); track f.id) {
+            <option [value]="f.id">{{ f.nombre }}</option>
+          }
+        </select></label
+      >
+    }
+    @if (usaClases()) {
+      <label
+        >Instructor<select
+          name="instructor"
+          [(ngModel)]="instructorId"
+          (ngModelChange)="invalidar()"
+        >
+          <option value="">Todos</option>
+          @for (i of instructores(); track i.id) {
+            <option [value]="i.id">{{ i.nombre }}{{ i.activo ? '' : ' (inactivo)' }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Vehículo<select name="vehiculo" [(ngModel)]="vehiculoId" (ngModelChange)="invalidar()">
+          <option value="">Todos</option>
+          @for (v of vehiculos(); track v.id) {
+            <option [value]="v.id">{{ v.placa }}{{ v.activo ? '' : ' (inactivo)' }}</option>
+          }
+        </select></label
+      >
+    }
+    @if (tipo === 'planes' || tipo === 'saldos' || tipo === 'asistencia') {
+      <label
+        >Estado<select name="estado" [(ngModel)]="estado" (ngModelChange)="invalidar()">
+          <option value="">Todos</option>
+          @for (e of estados(); track e) {
+            <option [value]="e">{{ e }}</option>
+          }
+        </select></label
+      >
+    }
+    @if (tipo === 'progreso') {
+      <label
+        >Nivel<select name="nivel" [(ngModel)]="nivel" (ngModelChange)="invalidar()">
+          <option value="">Todos</option>
+          <option value="INICIO">Inicio</option>
+          <option value="EN_PROGRESO">En progreso</option>
+          <option value="DOMINADO">Dominado</option>
+        </select></label
+      >
+    }
+    <div class="acciones">
+      <button type="submit" class="btn-primary" [disabled]="cargando()">
+        {{ cargando() ? 'Generando…' : 'Generar vista previa' }}
+      </button>
+    </div>
+  </form>
+  @if (cargandoOpciones()) {
+    <p role="status">Cargando filtros opcionales…</p>
+  }
+  @if (errorOpciones()) {
+    <p role="alert">{{ errorOpciones() }} <button (click)="cargarOpciones()">Reintentar</button></p>
+  }
+  @if (errorAcademias()) {
+    <p role="alert">
+      {{ errorAcademias() }} <button (click)="cargarAcademias()">Reintentar</button>
+    </p>
+  }
+</section>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (reporte(); as r) {
+  <section class="panel resultado">
+    <header>
+      <div>
+        <h2>{{ r.titulo }}</h2>
+        <p>{{ r.academia }} · {{ r.periodo }}</p>
+        <small
+          >Generado {{ r.generado | date: 'dd/MM/yyyy HH:mm' : '-0500' }} (Perú) ·
+          {{ r.generadoPor }}</small
+        >
+      </div>
+      <div class="exportar">
+        <button (click)="descargar('xlsx')" [disabled]="descargando()">Descargar Excel</button
+        ><button (click)="descargar('pdf')" [disabled]="descargando()">Descargar PDF</button>
+      </div>
+    </header>
+    <p class="criterio">{{ r.criterio }}</p>
+    @if (r.filtros.length) {
+      <p>{{ r.filtros.join(' · ') }}</p>
+    }
+    <div class="totales">
+      @for (t of r.totales; track t.etiqueta) {
+        <div>
+          <span>{{ t.etiqueta }}</span
+          ><strong>{{ formato(t.valor, t.tipo) }}</strong>
+        </div>
+      }
+    </div>
+    <p>
+      {{ r.filas.length }} registros. La descarga incluye todos los registros de esta vista previa y
+      está disponible durante 15 minutos.
+    </p>
+    @if (descargando()) {
+      <p role="status">Preparando descarga…</p>
+    }
+    <div class="tabla">
+      <table>
+        <thead>
+          <tr>
+            @for (c of r.columnas; track c.clave) {
+              <th>{{ c.titulo }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filasPagina(); track $index) {
+            <tr>
+              @for (c of r.columnas; track c.clave) {
+                <td [class.numero]="c.tipo">
+                  @if (('' + fila[c.clave]).length > 140) {
+                    <details>
+                      <summary>Ver texto completo</summary>
+                      {{ formato(fila[c.clave], c.tipo) }}
+                    </details>
+                  } @else {
+                    {{ formato(fila[c.clave], c.tipo) }}
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="r.columnas.length">
+                Sin registros para los filtros seleccionados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="paginacion">
+      <button (click)="pagina.set(pagina() - 1)" [disabled]="pagina() === 1">Anterior</button
+      ><span>Página {{ pagina() }} de {{ paginas() }}</span
+      ><button (click)="pagina.set(pagina() + 1)" [disabled]="pagina() === paginas()">
+        Siguiente
+      </button>
+    </div>
+  </section>
+} @else if (!cargando()) {
+  <p class="vacio">
+    Selecciona un reporte y genera su vista previa para consultar o descargar los resultados.
+  </p>
+}

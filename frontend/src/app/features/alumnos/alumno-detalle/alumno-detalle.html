@@ -186,6 +186,7 @@
 
     <section class="tarjeta">
       <h2>Historial de pagos</h2>
+        @if (operacionComprobante.error()) { <p role="alert">{{operacionComprobante.error()}}</p> }
       @if (filtroInscripcion()) {
         <p>
           Mostrando pagos y evaluaciones del plan seleccionado.
@@ -210,7 +211,8 @@
               <td>{{ formatoMonto(p.monto) }}</td>
               <td>{{ p.formaPago.nombre }}</td>
               <td>
-                @if (p.anulado) {
+                <button type="button" (click)="descargarComprobante(p)" [disabled]="operacionComprobante.pendiente()">PDF</button>
+                  @if (p.anulado) {
                   <span class="badge badge-anulado">Anulado</span>
                 }
               </td>

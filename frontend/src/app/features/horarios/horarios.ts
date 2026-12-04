@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -120,7 +121,7 @@ function esUltimaClase(c: Clase): boolean {
 
 @Component({
   selector: 'app-horarios',
-  imports: [FullCalendarModule, DatePipe, FormsModule, ClaseFormModal, PageHeader],
+  imports: [RouterLink, FullCalendarModule, DatePipe, FormsModule, ClaseFormModal, PageHeader],
   templateUrl: './horarios.html',
   styleUrl: './horarios.scss',
 })
@@ -155,10 +156,13 @@ export class Horarios implements OnInit {
       // la vista de día da más ancho por clase y evita que se compriman ilegibles.
       right: 'timeGridWeek,timeGridDay',
     },
-    // Grilla de horario laboral: los 7 días de la semana, 6:00am - 8:00pm
-    slotMinTime: '06:00:00',
-    slotMaxTime: '20:00:00',
+    // Grilla de horario laboral: los 7 días de la semana, 05:00 - 22:00
+    slotMinTime: '05:00:00',
+    slotMaxTime: '22:00:00',
     slotDuration: '00:30:00',
+    slotLabelInterval: '01:00:00',
+    slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     allDaySlot: false,
     firstDay: 1, // la semana empieza en lunes
     nowIndicator: true,
@@ -166,13 +170,13 @@ export class Horarios implements OnInit {
     selectable: true,
     selectMirror: true,
     unselectAuto: true,
-    // Cualquier hora en punto entre 6am y 8pm sirve de inicio (ver HORAS_INICIO_VALIDAS en
+    // Cualquier hora en punto entre 05:00 y 22:00 sirve de inicio (ver HORAS_INICIO_VALIDAS en
     // horarios.service.ts y clase-form-modal.ts), salvo el refrigerio de 1-2pm. Esto solo sombrea
     // esa franja y evita arrastrar una selección sobre ella — la hora exacta se termina de elegir
     // en el propio formulario (select), no arrastrando en el calendario.
     businessHours: [
-      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '06:00', endTime: '13:00' },
-      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '20:00' },
+      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '05:00', endTime: '13:00' },
+      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '22:00' },
     ],
     selectConstraint: 'businessHours',
     // No se puede seleccionar (ni abrir el formulario en) un horario que ya pasó — el backend

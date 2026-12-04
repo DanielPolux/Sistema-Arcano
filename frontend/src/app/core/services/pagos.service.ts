@@ -9,6 +9,10 @@ export class PagosService {
 
   constructor(private http: HttpClient) {}
 
+  comprobante(id: string) {
+    return this.http.get(`${this.base}/${id}/comprobante`, { responseType: 'blob' });
+  }
+
   registrar(dto: CreatePago) {
     return this.http.post<Pago>(this.base, dto);
   }
