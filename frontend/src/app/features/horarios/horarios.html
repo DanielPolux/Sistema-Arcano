@@ -27,6 +27,11 @@
   </app-page-header>
 
   <div class="calendario-wrap">
+    <ul class="leyenda" aria-label="Significado de los colores">
+      @for (item of leyenda; track item.etiqueta) {
+        <li><span class="muestra" [style.background]="item.color"></span>{{ item.etiqueta }}</li>
+      }
+    </ul>
     <full-calendar [options]="calendarOptions()" />
   </div>
 

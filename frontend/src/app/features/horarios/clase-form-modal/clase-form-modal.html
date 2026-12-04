@@ -225,9 +225,14 @@
         Estado
         <select name="estado" [(ngModel)]="formData.estado">
           @for (e of estadosClase; track e.valor) {
-            <option [value]="e.valor">{{ e.etiqueta }}</option>
+            <option [value]="e.valor" [disabled]="estadoBloqueado(e.valor)">{{ e.etiqueta }}</option>
           }
         </select>
+        @if (estadoBloqueado(EstadoClase.COMPLETADA)) {
+          <span class="ayuda-campo">
+            "Completada" y "No asistió" se habilitan cuando la clase ya empezó.
+          </span>
+        }
       </label>
     }
 

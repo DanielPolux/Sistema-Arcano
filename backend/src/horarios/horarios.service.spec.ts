@@ -697,6 +697,56 @@ describe('HorariosService', () => {
       horaFin: LUNES(11),
     };
 
+    describe('completar / marcar inasistencia', () => {
+      const programada = {
+        ...claseActual,
+        estado: EstadoClase.PROGRAMADA,
+        inscripcionId: null,
+        solicitudLibreId: null,
+        evaluacion: null,
+      };
+
+      it.each([EstadoClase.COMPLETADA, EstadoClase.NO_ASISTIO])(
+        'rechaza marcar %s una clase que todavía no empieza',
+        async (estado) => {
+          jest.setSystemTime(LUNES(8)); // la clase es a las 9am
+          prisma.clase.findUnique.mockResolvedValue(programada);
+          await expect(
+            service.update('clase-1', academiaId, {
+              estado,
+              evaluacion:
+                estado === EstadoClase.COMPLETADA
+                  ? { nivel: 'EN_PROGRESO' as const }
+                  : undefined,
+            }),
+          ).rejects.toThrow('todavía no empieza');
+          expect(prisma.clase.update).not.toHaveBeenCalled();
+        },
+      );
+
+      it('permite marcar inasistencia una vez que la clase ya empezó', async () => {
+        jest.setSystemTime(LUNES(9, 30));
+        prisma.clase.findUnique.mockResolvedValue(programada);
+        prisma.clase.update.mockResolvedValue(programada);
+        await service.update('clase-1', academiaId, {
+          estado: EstadoClase.NO_ASISTIO,
+        });
+        expect(prisma.clase.update).toHaveBeenCalled();
+      });
+
+      it('no bloquea editar notas de una clase ya completada con horario futuro (dato legado)', async () => {
+        jest.setSystemTime(LUNES(8));
+        prisma.clase.findUnique.mockResolvedValue({
+          ...programada,
+          estado: EstadoClase.COMPLETADA,
+          evaluacion: { id: 'e' },
+        });
+        prisma.clase.update.mockResolvedValue(programada);
+        await service.update('clase-1', academiaId, { notas: 'corregida' });
+        expect(prisma.clase.update).toHaveBeenCalled();
+      });
+    });
+
     it('lanza NotFoundException si la clase no existe', async () => {
       prisma.clase.findUnique.mockResolvedValue(null);
       await expect(

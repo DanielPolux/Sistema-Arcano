@@ -636,6 +636,20 @@ export class HorariosService {
         : actual.horaInicio;
       const horaFin = dto.horaFin ? new Date(dto.horaFin) : actual.horaFin;
 
+      // Completada / No asistió describen algo que ya pasó: no se pueden marcar antes de que la
+      // clase empiece (completarla además descuenta horas del plan). Solo se revisa cuando el
+      // estado cambia o el horario se mueve, para que una clase ya marcada siga siendo editable.
+      if (
+        (estadoFinal === EstadoClase.COMPLETADA ||
+          estadoFinal === EstadoClase.NO_ASISTIO) &&
+        (estadoFinal !== actual.estado ||
+          horaInicio.getTime() !== actual.horaInicio.getTime()) &&
+        horaInicio > new Date()
+      )
+        throw new BadRequestException(
+          'No se puede marcar como completada o inasistencia una clase que todavía no empieza',
+        );
+
       if (dto.horaInicio || dto.horaFin) {
         // El formulario de edición reenvía horaInicio/horaFin aunque no se hayan tocado (p. ej. al
         // corregir solo las notas de una clase ya pasada) — tanto el formato (hora en punto + 2h)

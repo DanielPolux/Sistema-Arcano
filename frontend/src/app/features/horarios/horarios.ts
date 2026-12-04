@@ -129,6 +129,16 @@ export class Horarios implements OnInit {
   // Solo se usa en la vista de detalle de solo lectura (rol ALUMNO)
   readonly tipoPracticaLabel = TIPO_PRACTICA_LABEL;
 
+  // Leyenda de colores sobre el calendario — sale de las mismas constantes que pintan los eventos.
+  // Las canceladas no se muestran en la grilla (ver filtro en cargarSemana), así que no van aquí.
+  readonly leyenda = [
+    ...[EstadoClase.PROGRAMADA, EstadoClase.COMPLETADA, EstadoClase.NO_ASISTIO].map((e) => ({
+      color: COLOR_POR_ESTADO[e],
+      etiqueta: ESTADO_CLASE_LABEL[e],
+    })),
+    { color: COLOR_ULTIMA_CLASE, etiqueta: 'Última clase del plan' },
+  ];
+
   claseSeleccionada = signal<EventClickArg | null>(null); // detalle de solo lectura (rol ALUMNO)
 
   formAbierto = signal(false);

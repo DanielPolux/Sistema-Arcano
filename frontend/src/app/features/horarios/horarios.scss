@@ -23,6 +23,30 @@
   padding: 1rem;
 }
 
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .muestra {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+}
+
 .detalle-overlay {
   position: fixed;
   inset: 0;

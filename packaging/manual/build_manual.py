@@ -96,13 +96,15 @@ page('Instructores y vehículos',
 page('Registrar y consultar alumnos',
      'Un alumno debe tener una sola ficha personal. Sus diferentes planes se registran como inscripciones separadas dentro de ese historial.',
      h('Crear la ficha'),
-     steps('Abre <b>Gestión → Alumnos</b>. Busca primero por nombre o DNI para comprobar si la persona ya está registrada.',
-           'Pulsa <b>+ Nuevo alumno</b> y completa <b>Nombres y apellidos</b>. Registra también el DNI, fecha de nacimiento, celular, correo, dirección y observaciones disponibles.',
-           'Si contratará un plan en ese momento, completa la categoría, plan, fecha de inicio, monto y forma de pago. Si todavía no lo contratará, registra solo los datos personales.',
-           'Pulsa <b>Guardar</b>. Si el sistema ofrece <b>Agregar plan</b>, puedes continuar con la inscripción o elegir <b>Ahora no</b>.'),
+     p('La ficha de un alumno se crea al registrar su inscripción. La pantalla Alumnos sirve para consultar y editar fichas; no tiene un botón para crearlas.'),
+     steps('Abre <b>Gestión → Alumnos</b> y busca por nombre o DNI para comprobar si la persona ya está registrada.',
+           'Abre <b>Gestión → Inscripciones</b> y pulsa <b>+ Nueva inscripción</b>. Deja seleccionado <b>Alumno nuevo</b>.',
+           'Completa <b>Nombres y apellidos</b> y los demás datos disponibles: DNI, fecha de nacimiento, celular, correo, dirección y observaciones.',
+           'Completa la categoría, el plan, la fecha de inicio, el monto y la forma de pago. Pulsa <b>Guardar inscripción</b>: se crean la ficha y la inscripción juntas.'),
      p('Elegir una forma de pago al registrar el curso <b>no registra un abono</b>. El dinero recibido debe ingresarse mediante <b>Registrar pago</b>.'),
+     p('Las personas que solo piden una o dos clases sueltas se registran como <b>alumno libre</b> desde Horarios, sin inscripción. Consulta la sección Alumnos libres.'),
      h('Encontrar y editar información'),
-     p('Usa <b>Buscar alumno</b>, <b>Buscar por DNI</b> y el filtro <b>Estado</b>. Si no encuentras a la persona, limpia los filtros y comprueba la academia de tu cuenta. Utiliza <b>Editar</b> para corregir sus datos.'),
+     p('Usa <b>Buscar alumno</b>, <b>Buscar por DNI</b> y los filtros <b>Estado</b> y <b>Tipo</b>. Los alumnos libres llevan la etiqueta <b>Libre</b> y, si corresponde, cuántas clases les quedan por agendar. Si no encuentras a la persona, limpia los filtros y comprueba la academia de tu cuenta. Utiliza <b>Editar</b> para corregir sus datos.'),
      h('Abrir la ficha detallada'),
      p('Con permisos de administración, selecciona el nombre del alumno. Encontrarás sus datos, <b>Historial de planes</b>, horas, saldos, <b>Próximas clases</b>, <b>Historial de pagos</b> y evaluaciones.'),
      bullets('<b>Ver pagos y evaluaciones de este plan:</b> limita ambos historiales a una inscripción.',
@@ -115,7 +117,8 @@ page('Inscripciones y nuevos planes',
      'La inscripción identifica el contrato de un alumno con un plan. Sus pagos, horas y clases se consultan por separado de las demás contrataciones.',
      h('Registrar una inscripción'),
      steps('Abre <b>Gestión → Inscripciones</b> y pulsa <b>+ Nueva inscripción</b>.',
-           'Selecciona el alumno, categoría y <b>Plan contratado</b>. Revisa que el plan y las opciones estén activos.',
+           'Elige <b>Alumno nuevo</b> para registrar a la persona en ese momento, o <b>Alumno ya registrado</b> para seleccionar una ficha existente. Si llegas desde la ficha con <b>Contratar otro plan</b>, el alumno ya viene seleccionado.',
+           'Selecciona la categoría y el <b>Plan contratado</b>. Revisa que el plan y las opciones estén activos.',
            'Completa la fecha de inicio, el <b>Monto (S/)</b> pactado, la forma de pago y las notas necesarias.',
            'Pulsa <b>Guardar inscripción</b>. Verifica alumno, plan, monto, inicio y saldo en la lista.',
            'Si ya recibiste dinero, utiliza <b>Registrar pago</b>. El saldo se calcula a partir de los abonos registrados.'),
@@ -163,7 +166,17 @@ page('Programar y modificar clases',
      bullets('Las clases duran <b>2 horas</b>. Solo se muestran los horarios permitidos y libres; el refrigerio es de 1 a 2 p. m.',
              'No se pueden crear clases en el pasado ni superponer alumno, instructor o vehículo con otra reserva vigente.',
              'Las clases programadas reservan horas y las completadas consumen horas de su inscripción. Las canceladas y las ausencias no cuentan como horas realizadas.',
-             'El tipo de práctica debe ser compatible con las horas disponibles de la contratación. El vehículo es opcional en el formulario.'),
+             'El tipo de práctica debe ser compatible con las horas disponibles de la contratación. El vehículo es opcional en el formulario.',
+             'Solo se ofrecen los instructores y vehículos libres en la fecha y hora elegidas. Al elegir instructor se propone su vehículo asignado.'),
+     h('Leer el calendario'),
+     p('La leyenda sobre el calendario indica qué significa cada color. Cada clase muestra también <b>Clase N de M</b>: su número dentro del plan o del pedido del alumno libre.'),
+     table(['Color', 'Qué significa'], [
+         ['Azul marino', 'Programada: la clase está reservada y todavía no se registró su resultado.'],
+         ['Verde', 'Completada: la clase se realizó y tiene su evaluación. Consume horas del plan.'],
+         ['Rojo claro', 'No asistió: el alumno faltó. No consume horas.'],
+         ['Rojo oscuro', 'Última clase del plan o del pedido libre. Avisa que con ella el alumno termina lo contratado.']
+     ], [0.26,0.74]),
+     p('Las clases canceladas no aparecen en el calendario, pero se conservan en el historial y en los reportes.'),
      h('Reprogramar o cancelar'),
      steps('Con el administrador, pulsa la clase en el calendario para abrir <b>Editar clase</b>.',
            'Ajusta instructor, vehículo, fecha u horario según corresponda. La disponibilidad se comprueba nuevamente al guardar.',
@@ -175,7 +188,7 @@ page('Asistencia y evaluación de la clase',
      h('Cerrar una clase realizada'),
      steps('Ingresa a <b>Horarios</b> y pulsa la clase. El instructor verá <b>Marcar asistencia</b>; el administrador verá <b>Editar clase</b>.',
            'Comprueba alumno, plan, práctica y horario. El instructor solo puede actuar sobre sus propias clases.',
-           'Selecciona <b>Completada</b> en Estado si la clase se realizó.',
+           'Selecciona <b>Completada</b> en Estado si la clase se realizó. Las opciones <b>Completada</b> y <b>No asistió</b> se habilitan recién cuando llega la hora de inicio de la clase.',
            'Selecciona el <b>Nivel del alumno en esta clase</b>. Completa Logros, Por mejorar y Próxima clase; agrega observaciones adicionales si corresponde.',
            'Pulsa <b>Guardar</b>. Comprueba el estado en Horarios y el registro en Evaluaciones.'),
      table(['Nivel', 'Criterio de uso sugerido'], [
@@ -191,6 +204,23 @@ page('Asistencia y evaluación de la clase',
      h('Si no se realizó la clase'),
      p('Usa <b>No asistió</b> cuando corresponda a una ausencia, o cancela la clase si dejó de realizarse. No marques Completada para liberar un horario: alteraría las horas y el historial académico.'),
      p('Guardar <b>Próxima clase</b> dentro de una evaluación es una recomendación escrita. <b>No crea una reserva en el calendario</b>; debes programarla en Horarios.'))
+
+page('Alumnos libres (clases sueltas)',
+     'Un alumno libre pide una o pocas clases sin contratar un plan. No tiene inscripción ni cobro registrado en el sistema; sus clases se descuentan de un pedido.',
+     h('Agendar la primera clase'),
+     steps('Abre <b>Gestión → Horarios</b> y pulsa <b>+ Nueva clase</b> o selecciona un espacio del calendario.',
+           'Marca <b>Alumno libre</b>. Escribe el nombre en <b>Alumno (solo texto)</b> y su <b>Celular</b>.',
+           'Indica en <b>Clases que pide</b> cuántas clases quiere. Cada clase dura 2 horas.',
+           'Elige fecha, horario, instructor y vehículo como en cualquier clase, y pulsa <b>Guardar</b>.'),
+     p('Se agenda una clase a la vez. Las demás clases del pedido se agendan después, cuando el alumno las confirme.'),
+     h('Agendar las siguientes clases'),
+     steps('Marca otra vez <b>Alumno libre</b> y escribe el mismo celular.',
+           'El sistema reconoce a la persona y muestra cuántas clases le quedan por agendar de su pedido. La nueva clase se descuenta de ahí.',
+           'Si ya agendó todas las clases que pidió, la siguiente clase abre un pedido nuevo.'),
+     p('El celular identifica al alumno libre: escríbelo siempre igual para no crear otra ficha. El prefijo +51 y los espacios no importan.'),
+     h('Si después contrata un plan'),
+     p('Registra una inscripción con <b>Alumno ya registrado</b> y selecciona su ficha. Desde ese momento deja de ser alumno libre y sus clases se programan con el plan, como las de cualquier alumno.'),
+     p('Los alumnos libres no cuentan como alumnos activos en el Resumen general.'))
 
 page('Consultar y corregir evaluaciones',
      'El módulo Evaluaciones reúne el desempeño registrado al completar clases. Permite revisar una inscripción o comparar el historial de varios planes del mismo alumno.',
@@ -343,8 +373,13 @@ page('Comprobante de pago en PDF',
      ('image', ('comprobante.png', 440)),
      p('Si la descarga falla, utiliza Reintentar PDF: no registres el abono otra vez. Si el pago fue anulado, una nueva descarga lo indica. Los archivos descargados anteriormente no se modifican.'))
 
-for name, filename in [('Body','arial.ttf'),('BodyBold','arialbd.ttf')]:
-    pdfmetrics.registerFont(TTFont(name,str(Path('C:/Windows/Fonts')/filename)))
+# Arial en Windows; fuera de Windows, Liberation Sans (mismas métricas que Arial).
+FUENTES = [('Body','arial.ttf','LiberationSans-Regular.ttf'),('BodyBold','arialbd.ttf','LiberationSans-Bold.ttf')]
+for name, windows, liberation in FUENTES:
+    ruta = Path('C:/Windows/Fonts')/windows
+    if not ruta.exists():
+        ruta = Path('/usr/share/fonts/truetype/liberation')/liberation
+    pdfmetrics.registerFont(TTFont(name,str(ruta)))
 pdfmetrics.registerFontFamily('Body',normal='Body',bold='BodyBold',italic='Body',boldItalic='BodyBold')
 W,H=A4
 ST={
@@ -377,7 +412,7 @@ def render_block(block):
     t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#18314D')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#F2F5F8')]),('GRID',(0,0),(-1,-1),.5,colors.HexColor('#D9D9D9')),('VALIGN',(0,0),(-1,-1),'MIDDLE'),('LEFTPADDING',(0,0),(-1,-1),9),('RIGHTPADDING',(0,0),(-1,-1),9),('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
     return [Spacer(1,2),t,Spacer(1,10)]
 
-story += [Spacer(1,20),para('Manual de usuario de<br/>Sistema Arcano','title'),para('Edición local para Windows','section'),para('Versión 1.0.1 · Septiembre de 2026','intro'),para('Guía para el propietario, el administrador y los instructores de una academia de conductores. Explica cómo configurar el sistema, atender al alumno y conservar la información de su operación.'),para('Para comenzar','h'),para('Instala y configura la academia. Revisa catálogos, planes, instructores y vehículos. Después registra alumnos e inscripciones, programa clases y registra pagos y evaluaciones.'),para('Contenido','h')]
+story += [Spacer(1,20),para('Manual de usuario de<br/>Sistema Arcano','title'),para('Edición local para Windows','section'),para('Versión 1.1.0 · Diciembre de 2026','intro'),para('Guía para el propietario, el administrador y los instructores de una academia de conductores. Explica cómo configurar el sistema, atender al alumno y conservar la información de su operación.'),para('Para comenzar','h'),para('Instala y configura la academia. Revisa catálogos, planes, instructores y vehículos. Después registra alumnos e inscripciones, programa clases y registra pagos y evaluaciones.'),para('Contenido','h')]
 for i,(title,_,_) in enumerate(PAGES,1):story.append(para(f'<link href="#sec{i}" color="#18314D">{i:02d}  {title}</link>','toc'))
 story.append(Spacer(1,12));story.append(para('El programa funciona sin internet en la computadora donde se instala. Los respaldos externos permiten recuperar la información si ese equipo falla.'))
 for i,(title,intro,blocks) in enumerate(PAGES,1):
@@ -390,7 +425,7 @@ doc=SimpleDocTemplate(str(OUT/'Manual-de-usuario-Sistema-Arcano.pdf'),pagesize=A
 doc.build(story,onFirstPage=footer,onLaterPages=footer)
 
 # Standalone accessible HTML uses exactly the same reviewed content; no external assets.
-parts=['<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manual de usuario de Sistema Arcano</title><style>body{font:17px/1.65 system-ui;color:#243449;max-width:920px;margin:auto;padding:32px}h1,h2,h3{color:#000;line-height:1.25}h2{margin-top:48px}h3{margin-top:28px}a{color:#18314d}li{padding-bottom:8px}table{border-collapse:collapse;width:100%;font-size:15px;margin:20px 0}td,th{border:1px solid #d9d9d9;padding:12px;text-align:left}th{background:#18314d;color:white}tr:nth-child(even){background:#f2f5f8}@media print{section{break-before:page}body{padding:0;font-size:11pt}a{color:inherit}tr{break-inside:avoid}}</style><h1>Manual de usuario de Sistema Arcano</h1><p>Edición local para Windows · Versión 1.0.1 · Septiembre de 2026</p><p>Guía para configurar la academia, gestionar alumnos y conservar la información. No requiere internet.</p><nav><h2>Contenido</h2><ol>']
+parts=['<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manual de usuario de Sistema Arcano</title><style>body{font:17px/1.65 system-ui;color:#243449;max-width:920px;margin:auto;padding:32px}h1,h2,h3{color:#000;line-height:1.25}h2{margin-top:48px}h3{margin-top:28px}a{color:#18314d}li{padding-bottom:8px}table{border-collapse:collapse;width:100%;font-size:15px;margin:20px 0}td,th{border:1px solid #d9d9d9;padding:12px;text-align:left}th{background:#18314d;color:white}tr:nth-child(even){background:#f2f5f8}@media print{section{break-before:page}body{padding:0;font-size:11pt}a{color:inherit}tr{break-inside:avoid}}</style><h1>Manual de usuario de Sistema Arcano</h1><p>Edición local para Windows · Versión 1.1.0 · Diciembre de 2026</p><p>Guía para configurar la academia, gestionar alumnos y conservar la información. No requiere internet.</p><nav><h2>Contenido</h2><ol>']
 parts.extend(f'<li><a href="#sec{i}">{title}</a></li>' for i,(title,_,_) in enumerate(PAGES,1));parts.append('</ol></nav>')
 for i,(title,intro,blocks) in enumerate(PAGES,1):
     parts.append(f'<section id="sec{i}"><h2>{i} {title}</h2><p>{intro}</p>')

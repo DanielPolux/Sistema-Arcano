@@ -133,7 +133,10 @@ cross the 1–2pm lunch break** — there is no fixed handful of blocks; `HORAS_
 *generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/`HORA_CIERRE`/`ALMUERZO_INICIO`/
 `ALMUERZO_FIN` (currently `[5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20]`; the UI uses 24h format), all 7 days of the week
 (Sunday included) — enforced by `validarHorarioLaboral`, which also checks `horaInicio < horaFin`.
-`rechazarSiEsPasado` separately blocks scheduling into the past. Both are skipped in `update()`
+`rechazarSiEsPasado` separately blocks scheduling into the past. The mirror rule: `update()` refuses
+to set `COMPLETADA`/`NO_ASISTIO` before the class's `horaInicio` (completing consumes plan hours),
+checked only when the estado changes or the horario moves; `ClaseFormModal.estadoBloqueado`
+disables those options in the UI with the same criterion. Both are skipped in `update()`
 when the resubmitted horario doesn't actually change (`seMueveElHorario`) — the edit form always
 resends `horaInicio`/`horaFin` even when only touching unrelated fields like `notas`, and a class
 with a "legacy" time (from before the current opening-hours/lunch rules, or genuinely in the past)

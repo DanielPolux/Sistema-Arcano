@@ -398,6 +398,17 @@ export class ClaseFormModal implements OnInit, OnDestroy {
     return this.alumnoFijo?.academiaId ?? this.alumnos().find(a => a.id === this.formData.alumnoId)?.academiaId;
   }
 
+  // Completada / No asistió solo se pueden marcar cuando la clase ya empezó — mismo criterio que
+  // HorariosService.update en el backend. Una clase que ya tenía ese estado (dato legado) se deja
+  // tal cual mientras no se mueva su horario.
+  estadoBloqueado(valor: EstadoClase): boolean {
+    if (valor !== EstadoClase.COMPLETADA && valor !== EstadoClase.NO_ASISTIO) return false;
+    if (this.clase?.estado === valor && this.esHorarioActualSinMover()) return false;
+    if (!this.formData.fecha || this.formData.horaInicio === '') return false;
+    const { horaInicio } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
+    return horaInicio.getTime() > Date.now();
+  }
+
   private ocupado(id: string, tipo: 'instructor' | 'vehiculo') {
     if (!this.formData.fecha || this.formData.horaInicio === '') return true;
     const { horaInicio, horaFin } = this.construirRango(this.formData.fecha, this.formData.horaInicio);
