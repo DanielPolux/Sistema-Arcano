@@ -39,23 +39,56 @@ async function stop() {
   try {await pg('pg_ctl',['status','-D',pgData]);} catch {return;}
   await pg('pg_ctl',['stop','-D',pgData,'-m','fast','-w','-t','60']);
 }
-let backingUp;
-async function backup(label='manual') {
-  if(backingUp) return backingUp;
-  backingUp=(async()=>{
-    const dir=path.join(data,'respaldos');fs.mkdirSync(dir,{recursive:true});
-    const file=path.join(dir,`arcano-${new Date().toISOString().replace(/[:.]/g,'-')}-${label}.dump`);
-    const tmp=file+'.tmp';
-    try {
-      await pg('pg_dump',['-Fc','--no-owner','--no-acl','-f',tmp]);
-      await pg('pg_restore',['--list',tmp]);
-      fs.renameSync(tmp,file);
-      // Keep the last 30 automatic copies; manual and pre-update backups are never pruned.
-      const automatic=fs.readdirSync(dir).filter(n=>n.endsWith('-auto.dump')).sort().reverse();
-      for(const name of automatic.slice(30)) fs.unlinkSync(path.join(dir,name));
-      return file;
-    } finally {fs.rmSync(tmp,{force:true});}
-  })();
-  try {return await backingUp;} finally {backingUp=undefined;}
+// Dump/restore of a large database can exceed the 2-minute default of pg().
+const LONG=30*60*1000;
+// Copies kept per label. Labels not listed (antes-*) are never pruned.
+const RETENTION={auto:30,descarga:5};
+// Local time, not toISOString(): in Perú (UTC-5) the UTC day starts at 19:00.
+function stamp(d=new Date()) {
+  const p=(n,l=2)=>String(n).padStart(l,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}-${p(d.getMilliseconds(),3)}`;
 }
-module.exports={start,stop,backup,pg,exec};
+function localDate(d=new Date()) {return stamp(d).slice(0,10);}
+// Reads every data block, not only the table of contents (pg_restore --list accepts a
+// truncated file). Output goes to stdout and is discarded, so no extra disk is used.
+function verify(file) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(path.join(root,'postgres','bin','pg_restore.exe'),['-f','-',file],{env,windowsHide:true,stdio:['ignore','ignore','pipe']});
+    let stderr='';child.stderr.on('data',c=>{if(stderr.length<4096)stderr+=c;});
+    const timer=setTimeout(()=>{child.kill();reject(Error('La verificación del respaldo tardó demasiado.'));},LONG);
+    child.once('error',e=>{clearTimeout(timer);reject(e);});
+    child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error('El respaldo está dañado o incompleto. '+stderr.trim()));});
+  });
+}
+function prune(dir,label) {
+  const keep=RETENTION[label];if(!keep)return;
+  // Order by modification time so older UTC-named files sort correctly next to local-named ones.
+  const files=fs.readdirSync(dir).filter(n=>n.endsWith(`-${label}.dump`))
+    .map(n=>({n,t:fs.statSync(path.join(dir,n)).mtimeMs})).sort((a,b)=>b.t-a.t);
+  // A copy still being downloaded is locked on Windows; it is removed on the next run.
+  for(const {n} of files.slice(keep)) try {fs.unlinkSync(path.join(dir,n));} catch {}
+}
+async function createBackup(label) {
+  const dir=path.join(data,'respaldos');fs.mkdirSync(dir,{recursive:true});
+  const file=path.join(dir,`arcano-${stamp()}-${label}.dump`);
+  const tmp=file+'.tmp';
+  try {
+    await pg('pg_dump',['-Fc','--no-owner','--no-acl','-f',tmp],{timeout:LONG});
+    await verify(tmp);
+    fs.renameSync(tmp,file);
+  } finally {fs.rmSync(tmp,{force:true});}
+  prune(dir,label);
+  return file;
+}
+// Requests with the same label share one dump; a different label waits its turn and
+// gets its own file (a download never receives the automatic copy by mistake).
+const running=new Map();let queue=Promise.resolve();
+function backup(label='manual') {
+  if(running.has(label)) return running.get(label);
+  const job=queue.then(()=>createBackup(label));
+  queue=job.catch(()=>{});
+  running.set(label,job);
+  job.then(()=>running.delete(label),()=>running.delete(label));
+  return job;
+}
+module.exports={start,stop,backup,verify,localDate,pg,exec,LONG};

@@ -61,7 +61,7 @@ async function startApi() {
   throw Error('El servidor tardó demasiado en iniciar.');
 }
 async function autoBackup() {
-  const dir=path.join(data,'respaldos');const today=new Date().toISOString().slice(0,10);
+  const dir=path.join(data,'respaldos');const today=db.localDate();
   if(fs.existsSync(dir)&&fs.readdirSync(dir).some(n=>n.startsWith(`arcano-${today}`)&&n.endsWith('-auto.dump')))return;
   try {await db.backup('auto');lastBackupError='';}catch(e){lastBackupError='No se pudo crear el respaldo automático. Revisa el espacio disponible y contacta a soporte.';log('Respaldo falló: '+e.message);}
 }
@@ -86,7 +86,8 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/local/setup'&&req.method==='POST') {await setup(await body(req));return json(res,200,{ok:true});}
     if(url.pathname==='/local/backup'&&req.method==='POST') {
       if(!await authorized(req))return json(res,403,{message:'Ingresa con una cuenta administradora.'});
-      const file=await db.backup();res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${path.basename(file)}"`,'Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);return;
+      // Own label with its own retention: downloads are meant for a USB, not to pile up here.
+      const file=await db.backup('descarga');res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${path.basename(file)}"`,'Cache-Control':'no-store'});fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);return;
     }
     if(url.pathname==='/mantenimiento')return page(res,'maintenance.html');
     if(phase!=='ready')return page(res,'setup.html');

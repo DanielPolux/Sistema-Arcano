@@ -95,17 +95,23 @@ disponible en este equipo. Puede usarse una VM de pruebas externa.
 
 ## Respaldos, restauración y actualización
 
-- Copia automática al primer inicio del día y comprobación cada hora; retención
-  de las últimas 30 copias automáticas. Las manuales y previas a operaciones se
-  conservan. Exportar periódicamente a un dispositivo externo.
-- `pg_dump -Fc` y comprobación del índice con `pg_restore --list` antes de publicar
-  el archivo. La prueba smoke verifica además una restauración real.
+- Copia automática al primer inicio del día (hora local de la computadora) y
+  comprobación cada hora; retención de las últimas 30 copias automáticas (`-auto`).
+  Cada descarga desde «Respaldos y ayuda» genera una copia `-descarga`; se conservan
+  las últimas 5. Las previas a operaciones (`-antes-*`) se conservan siempre.
+  Exportar periódicamente a un dispositivo externo.
+- `pg_dump -Fc` y lectura completa del archivo con `pg_restore -f -` antes de
+  publicarlo (`--list` solo lee el índice y acepta archivos truncados). Restaurar
+  hace la misma lectura completa antes de detener el sistema. Volcado, verificación,
+  restauración y migración tienen un plazo de 30 minutos. La prueba smoke verifica
+  además una restauración real.
 - La descarga requiere Super Admin; también admite al administrador cuando hay
   exactamente una academia. Si se agregan academias, el respaldo integral queda
   reservado al Super Admin para evitar exposición entre academias.
 - Restaurar requiere acceso a la cuenta de Windows. Cierra la aplicación,
   respalda el estado actual, restaura en una base temporal, valida un propietario
-  activo y migra el esquema antes de intercambiar las bases. Se conserva además
+  activo y migra el esquema antes de intercambiar las bases. Si falla antes del
+  intercambio, se elimina la base temporal y los datos originales quedan intactos. Se conserva además
   la base anterior como `arcano_previous_*` para recuperación por soporte.
 - Solo restaurar archivos confiables; un dump PostgreSQL puede contener SQL.
 - Las actualizaciones respaldan y detienen la versión anterior antes de copiar
