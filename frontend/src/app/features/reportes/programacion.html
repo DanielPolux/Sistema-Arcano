@@ -82,7 +82,8 @@
     </p>
     <p>
       Cada fila indica el número de hora de práctica del plan: (01), (02), hasta completar las horas contratadas. La numeración sigue el
-      orden de las clases programadas y completadas de cada inscripción.
+      orden de las clases programadas y completadas de cada inscripción. Para corregirla pulsa
+      <strong>✎</strong> junto a la clase: las siguientes clases del alumno continúan desde ese número.
     </p>
     @if (cantidad() === 0) {
       <p>No hay clases programadas para esta selección.</p>
@@ -105,14 +106,59 @@
                 <th>{{ hora(h) }}</th>
                 <th>{{ hora(h + 1) }}</th>
                 @for (i of instructores(); track i.id) {
-                  <td
-                    [class.ocupado]="clases(i.id, h).length"
-                    [class.refrigerio]="h === 13 && !clases(i.id, h).length"
-                  >
+                  <td [class.ocupado]="clases(i.id, h).length">
                     @for (c of clases(i.id, h); track c.id) {
-                      <strong>{{ c.alumno }} {{ etiqueta(c, h) }}</strong>
+                      <strong
+                        >{{ c.alumno }} {{ etiqueta(c, h) }}
+                        @if (esPrimeraHora(c, h) && editandoId() !== c.id) {
+                          <button
+                            type="button"
+                            class="editar-numero"
+                            [title]="c.manual ? 'Número fijado a mano — editar' : 'Editar número de clase'"
+                            (click)="editarNumero(c)"
+                            [disabled]="cargando() || guardandoNumero()"
+                          >
+                            ✎
+                          </button>
+                        }
+                      </strong>
+                      @if (esPrimeraHora(c, h) && editandoId() === c.id) {
+                        <div class="editor-numero">
+                          <label
+                            >N.º de clase
+                            <input
+                              type="number"
+                              min="1"
+                              max="500"
+                              step="1"
+                              [(ngModel)]="numeroEditado"
+                              (keydown.enter)="guardarNumero(c)"
+                              (keydown.escape)="cancelarNumero()"
+                          /></label>
+                          <small>{{ horasDeClase(numeroEditado) }}</small>
+                          <div class="botones">
+                            <button type="button" (click)="guardarNumero(c)" [disabled]="guardandoNumero()">
+                              Guardar
+                            </button>
+                            @if (c.manual) {
+                              <button
+                                type="button"
+                                class="secundario"
+                                (click)="guardarNumero(c, true)"
+                                [disabled]="guardandoNumero()"
+                                title="Volver a la numeración automática"
+                              >
+                                Automático
+                              </button>
+                            }
+                            <button type="button" class="secundario" (click)="cancelarNumero()" [disabled]="guardandoNumero()">
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      }
                     } @empty {
-                      {{ h === 13 ? 'Refrigerio' : 'Libre' }}
+                      Libre
                     }
                   </td>
                 }

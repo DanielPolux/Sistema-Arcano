@@ -205,6 +205,13 @@ model Clase {
   estado       EstadoClase  @default(PROGRAMADA)
   tipoPractica TipoPractica @default(VIA_PUBLICA)
   notas        String?
+  // Número de clase fijado a mano desde Programación ("clase 4" = horas 07 y 08). Si es null se
+  // numera sola; las clases siguientes del mismo plan continúan desde este número.
+  numeroManual Int?
+  // Total ("de M") fijado a mano; también aplica a las clases siguientes del mismo plan.
+  totalManual  Int?
+  // Texto libre que reemplaza "Clase N de M" en el calendario, solo para esta clase.
+  etiquetaManual String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 

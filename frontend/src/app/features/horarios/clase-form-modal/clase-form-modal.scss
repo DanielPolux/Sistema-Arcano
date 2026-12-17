@@ -82,6 +82,25 @@
     font-size: 0.82rem;
   }
 
+  // "Clase [N] de [M]" editable al editar una clase numerada
+  .etiqueta-clase {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+
+  .btn-enlace {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-primary);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 0.8rem;
+    align-self: flex-start;
+  }
+
   .solo-lectura {
     font-size: 0.88rem;
     margin: 0;

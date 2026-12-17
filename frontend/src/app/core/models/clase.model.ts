@@ -1,4 +1,4 @@
-import { NivelEvaluacion } from './evaluacion.model';
+import { CreateEvaluacion, NivelEvaluacion } from './evaluacion.model';
 import { TipoAlumno } from './alumno.model';
 
 export enum EstadoClase {
@@ -34,6 +34,10 @@ export interface Clase {
   // de 5"). null si está cancelada / no asistió, o es una clase histórica sin plan.
   numeroClase?: number | null;
   totalClases?: number | null;
+  // Etiqueta corregida a mano (Editar clase / Programación); null = automática.
+  numeroManual?: number | null;
+  totalManual?: number | null;
+  etiquetaManual?: string | null; // texto libre que reemplaza "Clase N de M
   instructor: { id: string; nombre: string };
   vehiculo?: { id: string; placa: string } | null;
   // Presente si ya se registró la evaluación de esta clase (ver ClaseFormModal, que la prellena
@@ -65,6 +69,21 @@ export interface AlumnoLibreEncontrado {
   } | null;
 }
 
+/** Etiqueta de la clase en el calendario: el texto libre si lo hay, si no "Clase N de M". */
+export function etiquetaClase(c: Pick<Clase, 'etiquetaManual' | 'numeroClase' | 'totalClases'>) {
+  if (c.etiquetaManual) return c.etiquetaManual;
+  return c.numeroClase && c.totalClases ? `Clase ${c.numeroClase} de ${c.totalClases}` : null;
+}
+
+/**
+ * Interpreta el texto de la caja "Etiqueta": "Clase 7 de 12", "7 de 12" o "7/12" son número y
+ * total (las clases siguientes continúan desde ahí); cualquier otro texto se guarda tal cual.
+ */
+export function leerEtiqueta(texto: string): { numero: number; total: number } | null {
+  const m = /^\s*(?:clase\s*)?(\d{1,3})\s*(?:de|\/)\s*(\d{1,3})\s*$/i.exec(texto);
+  return m && +m[1] >= 1 && +m[2] >= 1 ? { numero: +m[1], total: +m[2] } : null;
+}
+
 export interface CreateClase {
   academiaId?: string;
   alumnoId?: string; // uno de alumnoId / alumnoLibre
@@ -76,6 +95,9 @@ export interface CreateClase {
   horaFin: string;
   tipoPractica?: TipoPractica;
   notas?: string;
+  // Solo para regularizar una clase pasada: Completada (con evaluación) o No asistió.
+  estado?: EstadoClase;
+  evaluacion?: Omit<CreateEvaluacion, 'claseId'>;
 }
 
 export interface HuecoLibre {

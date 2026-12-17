@@ -1,19 +1,13 @@
 // Horas de inicio válidas para una clase — mismas que valida el backend (ver
-// backend/src/horarios/horario-laboral.ts): cualquier hora en punto entre las 05:00 y las 22:00,
-// sin que la clase (siempre de 2h) se cruce con el refrigerio de 1 a 2pm.
+// backend/src/horarios/horario-laboral.ts): cualquier hora en punto entre las 05:00 y las 23:00
+// (sin refrigerio fijo: también se programa de 13:00 a 14:00).
 const HORA_APERTURA = 5;
-const HORA_CIERRE = 22;
-const ALMUERZO_INICIO = 13;
-const ALMUERZO_FIN = 14;
+const HORA_CIERRE = 23;
 export const DURACION_CLASE_HORAS = 2;
 
 function generarHorasInicioValidas(): number[] {
   const horas: number[] = [];
-  for (let hora = HORA_APERTURA; hora + DURACION_CLASE_HORAS <= HORA_CIERRE; hora++) {
-    const finBloque = hora + DURACION_CLASE_HORAS;
-    const cruzaRefrigerio = hora < ALMUERZO_FIN && finBloque > ALMUERZO_INICIO;
-    if (!cruzaRefrigerio) horas.push(hora);
-  }
+  for (let hora = HORA_APERTURA; hora + DURACION_CLASE_HORAS <= HORA_CIERRE; hora++) horas.push(hora);
   return horas;
 }
 
@@ -71,12 +65,9 @@ function proximoSlotDisponible(): { fecha: Date; hora: number } {
 }
 
 /**
- * Bloque con el que se abre una clase nueva: el sugerido (p. ej. clic en el calendario) si todavía
- * no pasó; si no, el próximo bloque disponible.
+ * Bloque con el que se abre una clase nueva: el sugerido (p. ej. clic en el calendario), aunque
+ * ya haya pasado (sirve para regularizar clases); sin sugerencia, el próximo bloque disponible.
  */
 export function slotInicial(sugerida: Date | null): { fecha: Date; hora: number } {
-  const sugerido = sugerida ? slotDesde(sugerida) : null;
-  return sugerido && new Date(sugerido.fecha).setHours(sugerido.hora, 0, 0, 0) > Date.now()
-    ? sugerido
-    : proximoSlotDisponible();
+  return sugerida ? slotDesde(sugerida) : proximoSlotDisponible();
 }

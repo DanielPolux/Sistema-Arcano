@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Subscription, finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { HorariosService } from '../../core/services/horarios.service';
 import { environment } from '../../../environments/environment';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { descargarArchivo } from '../../shared/utils/descargar-archivo';
@@ -20,6 +21,7 @@ interface ClaseDia {
   fin: string;
   numero: number | null;
   total: number | null;
+  manual: boolean; // número fijado a mano (no automático)
   practica: string;
   vehiculo: string;
 }
@@ -43,6 +45,7 @@ export function mananaPeru(ahora = new Date()) {
 })
 export class Programacion implements OnInit, OnDestroy {
   private http = inject(HttpClient);
+  private horarios = inject(HorariosService);
   readonly auth = inject(AuthService);
   fecha = mananaPeru();
   academiaId = '';
@@ -53,6 +56,10 @@ export class Programacion implements OnInit, OnDestroy {
   descargando = signal(false);
   error = signal('');
   errorAcademias = signal('');
+  // Edición del número de clase: id de la clase abierta en el editor y el valor escrito.
+  editandoId = signal<string | null>(null);
+  numeroEditado: number | null = null;
+  guardandoNumero = signal(false);
   instructores = computed(
     () =>
       this.dato()?.instructores.filter(
@@ -65,7 +72,7 @@ export class Programacion implements OnInit, OnDestroy {
         (c) => !this.instructorId() || c.instructorId === this.instructorId(),
       ).length ?? 0,
   );
-  horas = Array.from({ length: 17 }, (_, i) => i + 5);
+  horas = Array.from({ length: 18 }, (_, i) => i + 5);
   private consulta?: Subscription;
   private descarga?: Subscription;
   private opciones?: Subscription;
@@ -96,8 +103,10 @@ export class Programacion implements OnInit, OnDestroy {
     this.cargando.set(false);
     this.descargando.set(false);
   }
-  generar() {
+  generar(conservarInstructor = false) {
+    const instructor = this.instructorId();
     this.invalidar();
+    if (conservarInstructor) this.instructorId.set(instructor);
     if (!this.fecha) {
       this.error.set('Selecciona una fecha.');
       return;
@@ -136,6 +145,49 @@ export class Programacion implements OnInit, OnDestroy {
         (c) => c.instructorId === i && c.inicio < this.hora(h + 1) && c.fin > this.hora(h),
       ) ?? []
     );
+  }
+  /** El editor del número se muestra en la primera fila (hora) de la clase. */
+  esPrimeraHora(c: ClaseDia, hora: number) {
+    return Number(c.inicio.slice(0, 2)) === hora;
+  }
+  editarNumero(c: ClaseDia) {
+    this.error.set('');
+    this.numeroEditado = c.numero;
+    this.editandoId.set(c.id);
+  }
+  cancelarNumero() {
+    this.editandoId.set(null);
+  }
+  /** Guarda el número (null = vuelve a la numeración automática) y regenera el cuadro. */
+  guardarNumero(c: ClaseDia, automatico = false) {
+    const numero = automatico ? null : this.numeroEditado;
+    if (!automatico && (!numero || numero < 1 || numero > 500 || !Number.isInteger(numero))) {
+      this.error.set('Escribe un número de clase válido (1 o más).');
+      return;
+    }
+    this.guardandoNumero.set(true);
+    this.horarios
+      .actualizar(c.id, { numeroManual: numero })
+      .pipe(finalize(() => this.guardandoNumero.set(false)))
+      .subscribe({
+        next: () => {
+          this.editandoId.set(null);
+          this.generar(true);
+        },
+        error: (err) =>
+          this.error.set(
+            typeof err.error?.message === 'string'
+              ? err.error.message
+              : 'No se pudo guardar el número de clase.',
+          ),
+      });
+  }
+  /** Horas de práctica que cubre la clase N: (N-1)*2+1 y (N-1)*2+2. */
+  horasDeClase(n: number | null) {
+    if (!n || n < 1) return '';
+    const a = String((n - 1) * 2 + 1).padStart(2, '0');
+    const b = String((n - 1) * 2 + 2).padStart(2, '0');
+    return `horas (${a}) y (${b})`;
   }
   etiqueta(c: ClaseDia, hora: number) {
     const inicio = Number(c.inicio.slice(0, 2));
@@ -212,9 +264,7 @@ export class Programacion implements OnInit, OnDestroy {
                   `${c.alumno} ${this.etiqueta(c, h)}`,
               )
               .join('\n')
-          : h === 13
-            ? 'REFRIGERIO'
-            : 'Libre';
+          : 'Libre';
         return { lineas: lineas(texto, col - 24), ocupado: clases.length > 0 };
       });
       return { h, celdas, alto: Math.max(72, ...celdas.map((c) => c.lineas.length * 34 + 24)) };
@@ -274,7 +324,7 @@ export class Programacion implements OnInit, OnDestroy {
           y,
           col,
           f.alto,
-          c.ocupado ? '#fef3c7' : f.h === 13 ? '#e2e8f0' : '#eff6ff',
+          c.ocupado ? '#fef3c7' : '#eff6ff',
           c.ocupado ? '#b91c1c' : '#172534',
         ),
       );

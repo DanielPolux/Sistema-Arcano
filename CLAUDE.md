@@ -88,6 +88,15 @@ posts to `POST /alumnos/con-inscripcion` (`AlumnosService.crearConInscripcion`, 
 one `$transaction`), "ya registrado" posts a plain `Inscripcion`. Arriving with `?alumnoId=` or
 via "Contratar otro plan" opens it in "ya registrado" mode with that alumno preselected.
 
+**Class numbering** ("Clase N de M", and the (01)(02) hour labels in Programación) is derived in
+`horarios/numerar-clases.ts` from date order of PROGRAMADA/COMPLETADA classes per inscripción /
+solicitud libre — `ProgramacionService` reuses it. `Clase.numeroManual`/`totalManual` (set via `PATCH /horarios/:id`
+from the ✎ button in Programación or the "Etiqueta en el calendario" text box in `ClaseFormModal`;
+`null` = automatic) override one class's N/M and the following classes of the same plan continue
+from it. `Clase.etiquetaManual` is free text that replaces the label for that one class only — the
+text box parses "Clase N de M" / "N de M" / "N/M" into the numeric overrides (`leerEtiqueta` in
+`clase.model.ts`) and stores anything else as `etiquetaManual`; `etiquetaClase()` renders it.
+
 **Pagos are a derived-field pattern:** `Inscripcion` → `Pago` (1:N, a ledger — monto, fecha, forma
 de pago, notas, `anulado`). `Inscripcion.estadoPago`/`fechaPago` are **not** settable through
 `CreateInscripcionDto`/`UpdateInscripcionDto` — they're written only by
@@ -132,12 +141,16 @@ transactions and delegates to plain-function modules in the same folder: `horari
 `HORAS_INICIO_VALIDAS`, `validarHorarioLaboral`, `rechazarSiEsPasado`), `disponibilidad.ts` (overlap checks,
 remaining hours, free slots, auto-picking an instructor), `numerar-clases.ts` ("Clase N de M"),
 `clase-relaciones.ts` (`INCLUDE_RELACIONES`), `inscripcion-clase.ts` and `solicitud-libre.ts` (hour/plan reservation).
-**Classes always last exactly 2 hours and start on the hour, any hour from 05:00 to 22:00 that doesn't
-cross the 1–2pm lunch break** — there is no fixed handful of blocks; `HORAS_INICIO_VALIDAS` is
-*generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/`HORA_CIERRE`/`ALMUERZO_INICIO`/
-`ALMUERZO_FIN` (currently `[5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20]`; the UI uses 24h format), all 7 days of the week
+**Classes always last exactly 2 hours and start on the hour, any hour from 05:00 to 23:00** — there
+is no lunch break anymore (removed at the client's request) and no fixed handful of blocks;
+`HORAS_INICIO_VALIDAS` is *generated* by `generarHorasInicioValidas()` from `HORA_APERTURA`/
+`HORA_CIERRE` (currently `[5, 6, …, 21]`; the UI uses 24h format), all 7 days of the week
 (Sunday included) — enforced by `validarHorarioLaboral`, which also checks `horaInicio < horaFin`.
-`rechazarSiEsPasado` separately blocks scheduling into the past. The mirror rule: `update()` refuses
+**Past dates are allowed for admins ("regularizar")**: `create`/`update` don't reject past horarios,
+`bloquesLibres` offers past hours too, and `create` accepts `estado` (`COMPLETADA` with a required
+`evaluacion`, or `NO_ASISTIO`) only when the class already started — `ClaseFormModal` shows that
+estado/evaluación block in 'crear' mode when the chosen slot is in the past (`esRegularizacion`).
+`rechazarSiEsPasado` is now only used by `agendarRapido` (self-service). The mirror rule: `update()` refuses
 to set `COMPLETADA`/`NO_ASISTIO` before the class's `horaInicio` (completing consumes plan hours),
 checked only when the estado changes or the horario moves; `ClaseFormModal.estadoBloqueado`
 disables those options in the UI with the same criterion. Both are skipped in `update()`

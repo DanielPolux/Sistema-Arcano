@@ -9,6 +9,7 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtPayload } from '../common/jwt-payload.interface';
 import { rangoReporte } from './fechas-reporte';
+import { numerarClases } from '../horarios/numerar-clases';
 
 export interface ProgramacionDia {
   id: string;
@@ -24,6 +25,7 @@ export interface ProgramacionDia {
     fin: string;
     numero: number | null;
     total: number | null;
+    manual: boolean;
     practica: string;
     vehiculo: string;
   }[];
@@ -67,6 +69,7 @@ export class ProgramacionService {
             inscripcion: {
               select: { horasViaPublica: true, horasCircuito: true },
             },
+            solicitudLibre: { select: { clasesSolicitadas: true } },
           },
         });
         if (clases.length > 1000)
@@ -74,7 +77,7 @@ export class ProgramacionService {
             'Demasiadas clases para una programación diaria',
           );
         const apertura = new Date(`${fecha}T05:00:00-05:00`);
-        const cierre = new Date(`${fecha}T22:00:00-05:00`);
+        const cierre = new Date(`${fecha}T23:00:00-05:00`);
         if (
           clases.some(
             (c) =>
@@ -84,7 +87,7 @@ export class ProgramacionService {
           )
         ) {
           throw new BadRequestException(
-            'Hay clases fuera del horario 05:00–22:00. Corrige sus horarios antes de generar el cuadro para evitar omitirlas.',
+            'Hay clases fuera del horario 05:00–23:00. Corrige sus horarios antes de generar el cuadro para evitar omitirlas.',
           );
         }
         const instructores = await tx.instructor.findMany({
@@ -98,35 +101,8 @@ export class ProgramacionService {
           select: { id: true, nombre: true },
           orderBy: { nombre: 'asc' },
         });
-        const ids = [
-          ...new Set(
-            clases.flatMap((c) => (c.inscripcionId ? [c.inscripcionId] : [])),
-          ),
-        ];
-        const anteriores = ids.length
-          ? await tx.clase.findMany({
-              where: {
-                academiaId,
-                inscripcionId: { in: ids },
-                estado: { in: ['PROGRAMADA', 'COMPLETADA'] },
-                horaInicio: { lt: rango.lt },
-              },
-              select: { id: true, inscripcionId: true },
-              orderBy: [{ horaInicio: 'asc' }, { id: 'asc' }],
-              take: 20001,
-            })
-          : [];
-        if (anteriores.length > 20000)
-          throw new BadRequestException(
-            'El historial excede el límite de este reporte',
-          );
-        const contadores = new Map<string, number>();
-        const numeros = new Map<string, number>();
-        for (const c of anteriores) {
-          const n = (contadores.get(c.inscripcionId!) ?? 0) + 1;
-          contadores.set(c.inscripcionId!, n);
-          numeros.set(c.id, n);
-        }
+        // Misma numeración que el calendario ("Clase N de M"), incluido el número manual.
+        const numeradas = await numerarClases(tx, clases);
         const hora = (d: Date) =>
           new Intl.DateTimeFormat('en-GB', {
             timeZone: 'America/Lima',
@@ -140,20 +116,15 @@ export class ProgramacionService {
           fecha,
           generado: new Date().toISOString(),
           instructores,
-          clases: clases.map((c) => ({
+          clases: numeradas.map((c) => ({
             id: c.id,
             instructorId: c.instructorId,
             alumno: c.alumno.nombre,
             inicio: hora(c.horaInicio),
             fin: hora(c.horaFin),
-            numero: numeros.get(c.id) ?? null,
-            total: c.inscripcion
-              ? Math.floor(
-                  (c.inscripcion.horasViaPublica +
-                    c.inscripcion.horasCircuito) /
-                    2,
-                )
-              : null,
+            numero: c.numeroClase,
+            total: c.totalClases,
+            manual: c.numeroManual !== null,
             practica:
               c.tipoPractica === 'CIRCUITO' ? 'Circuito' : 'Vía pública',
             vehiculo: c.vehiculo?.placa ?? 'Sin vehículo',

@@ -153,10 +153,15 @@
           name="fecha"
           [(ngModel)]="formData.fecha"
           (ngModelChange)="onFiltroSlotCambiado()"
-          [min]="modo === 'crear' ? minFecha : null"
           required
         />
       </label>
+      @if (esRegularizacion()) {
+        <p class="aviso-libre">
+          <strong>Regularización:</strong> esta fecha y hora ya pasaron. La clase se registrará
+          con el estado que elijas abajo.
+        </p>
+      }
       <label>
         Horario
         <select name="horaInicio" [(ngModel)]="formData.horaInicio" (ngModelChange)="onFiltroSlotCambiado()" required>
@@ -169,8 +174,7 @@
           <span class="ayuda-campo">Comprobando disponibilidad…</span>
         } @else {
           <span class="ayuda-campo"
-            >Las clases duran 2 horas fijas (13:00–14:00 es el refrigerio); solo se muestran los
-            horarios libres para el alumno. Los instructores y vehículos se filtran según la hora elegida.</span
+            >Las clases duran 2 horas fijas; solo se muestran los horarios libres para el alumno. Los instructores y vehículos se filtran según la hora elegida.</span
           >
         }
       </label>
@@ -220,11 +224,40 @@
 
     }
 
-    @if (modo !== 'crear') {
+    @if (puedeEditarEtiqueta()) {
+      <div class="etiqueta-clase">
+        <label>
+          Etiqueta en el calendario
+          <input
+            type="text"
+            name="etiquetaTexto"
+            maxlength="60"
+            [(ngModel)]="etiquetaTexto"
+            (ngModelChange)="etiquetaAutomatica = false"
+            placeholder="Ej.: Clase 3 de 5"
+          />
+        </label>
+        <span class="ayuda-campo">
+          @if (etiquetaAutomatica) {
+            Al guardar se vuelve a la numeración automática.
+          } @else {
+            Escribe "Clase 7 de 12" para corregir la numeración (las clases siguientes continúan
+            desde ahí) o cualquier otro texto para mostrarlo solo en esta clase.
+          }
+        </span>
+        @if (tieneEtiquetaManual() && !etiquetaAutomatica) {
+          <button type="button" class="btn-enlace" (click)="volverEtiquetaAutomatica()">
+            Volver a automático
+          </button>
+        }
+      </div>
+    }
+
+    @if (modo !== 'crear' || esRegularizacion()) {
       <label>
         Estado
         <select name="estado" [(ngModel)]="formData.estado">
-          @for (e of estadosClase; track e.valor) {
+          @for (e of estadosDisponibles(); track e.valor) {
             <option [value]="e.valor" [disabled]="estadoBloqueado(e.valor)">{{ e.etiqueta }}</option>
           }
         </select>
@@ -237,7 +270,8 @@
     }
 
     @if (
-      (modo === 'asistencia' || modo === 'editar') && formData.estado === EstadoClase.COMPLETADA
+      (modo === 'asistencia' || modo === 'editar' || esRegularizacion()) &&
+      formData.estado === EstadoClase.COMPLETADA
     ) {
       <label>
         Nivel del alumno en esta clase

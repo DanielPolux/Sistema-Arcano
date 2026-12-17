@@ -32,7 +32,16 @@ export class HorariosService {
     return this.http.post<Clase>(this.base, dto);
   }
 
-  actualizar(id: string, dto: Partial<CreateClase> & { estado?: string; evaluacion?: Omit<CreateEvaluacion, 'claseId'> }) {
+  actualizar(
+    id: string,
+    dto: Partial<CreateClase> & {
+      estado?: string;
+      evaluacion?: Omit<CreateEvaluacion, 'claseId'>;
+      numeroManual?: number | null; // número de clase fijado a mano (null = automático)
+      totalManual?: number | null; // total "de M" fijado a mano (null = automático)
+      etiquetaManual?: string | null; // texto libre de la etiqueta (null = automática)
+    },
+  ) {
     return this.http.patch<Clase>(`${this.base}/${id}`, dto);
   }
 
@@ -60,8 +69,8 @@ export class HorariosService {
   }
 
   /**
-   * De las horas de inicio válidas (6am-8pm, sin cruzar el refrigerio de 1-2pm), cuáles siguen
-   * libres ese día para el alumno/instructor/vehículo ya elegidos en el formulario — alimenta el
+   * De las horas de inicio válidas (05:00-21:00, incluidas las que ya pasaron, para poder
+   * regularizar clases), cuáles siguen libres ese día para el alumno/instructor/vehículo ya elegidos en el formulario — alimenta el
    * <select> de horario de ClaseFormModal. `excluirClaseId` se manda al editar, para que la clase
    * no choque consigo misma.
    */

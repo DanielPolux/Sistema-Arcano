@@ -78,7 +78,7 @@ export function programacionPdf(dato: ProgramacionDia): Promise<Buffer> {
         celda(i.nombre, 145 + n * col, y, col, hh, '#173650', '#ffffff', true),
       );
       y += hh;
-      for (let hora = 5; hora < 22; hora++) {
+      for (let hora = 5; hora < 23; hora++) {
         const inicio = `${String(hora).padStart(2, '0')}:00`;
         const fin = `${String(hora + 1).padStart(2, '0')}:00`;
         const textos = instructores.map((i) => {
@@ -92,9 +92,7 @@ export function programacionPdf(dato: ProgramacionDia): Promise<Buffer> {
                     `${c.alumno} (${c.numero ? String((c.numero - 1) * 2 + hora - Number(c.inicio.slice(0, 2)) + 1).padStart(2, '0') : '—'})`,
                 )
                 .join('\n')
-            : hora === 13
-              ? 'REFRIGERIO'
-              : 'Libre';
+            : 'Libre';
         });
         doc.font('Helvetica-Bold').fontSize(16);
         const alto = Math.max(
@@ -128,14 +126,10 @@ export function programacionPdf(dato: ProgramacionDia): Promise<Buffer> {
             y,
             col,
             alto,
-            t === 'REFRIGERIO'
-              ? '#e2e8f0'
-              : t === 'Libre'
-                ? '#eff6ff'
-                : '#fef3c7',
-            t === 'Libre' || t === 'REFRIGERIO' ? '#172534' : '#b91c1c',
+            t === 'Libre' ? '#eff6ff' : '#fef3c7',
+            t === 'Libre' ? '#172534' : '#b91c1c',
             true,
-            t === 'Libre' || t === 'REFRIGERIO' ? 16 : 14,
+            t === 'Libre' ? 16 : 14,
           ),
         );
         y += alto;

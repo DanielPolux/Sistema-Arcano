@@ -10,7 +10,7 @@ import esLocale from '@fullcalendar/core/locales/es';
 import { HorariosService } from '../../core/services/horarios.service';
 import { InstructoresService } from '../../core/services/instructores.service';
 import { AuthService } from '../../core/services/auth.service';
-import { Clase, EstadoClase, TIPO_PRACTICA_LABEL } from '../../core/models/clase.model';
+import { Clase, EstadoClase, TIPO_PRACTICA_LABEL, etiquetaClase } from '../../core/models/clase.model';
 import { Instructor } from '../../core/models/instructor.model';
 import { Rol } from '../../core/models/rol.enum';
 import { ClaseFormModal, ModoClaseForm } from './clase-form-modal/clase-form-modal';
@@ -70,7 +70,7 @@ function renderContenidoClase(arg: EventContentArg) {
     return { domNodes: [contenedor] };
   }
 
-  const numerada = !!clase.numeroClase && !!clase.totalClases;
+  const etiqueta = etiquetaClase(clase);
 
   const completa = document.createElement('div');
   completa.className = 'evento-completo';
@@ -78,10 +78,7 @@ function renderContenidoClase(arg: EventContentArg) {
     linea('evento-linea', `${clase.solicitudLibre ? 'Alumno libre' : 'Alumno'}: ${clase.alumno.nombre}`),
     linea('evento-linea', `Instructor: ${clase.instructor.nombre}`),
   );
-  if (numerada)
-    completa.append(
-      linea('evento-etiqueta', `Clase ${clase.numeroClase} de ${clase.totalClases}`),
-    );
+  if (etiqueta) completa.append(linea('evento-etiqueta', etiqueta));
 
   const compacta = document.createElement('div');
   compacta.className = 'evento-compacto';
@@ -95,8 +92,13 @@ function renderContenidoClase(arg: EventContentArg) {
     ),
     linea('evento-linea', clase.instructor.nombre.split(/\s+/)[0]),
   );
-  if (numerada)
-    compacta.append(linea('evento-etiqueta', `${clase.numeroClase}/${clase.totalClases}`));
+  if (etiqueta)
+    compacta.append(
+      linea(
+        'evento-etiqueta',
+        clase.etiquetaManual ? etiqueta : `${clase.numeroClase}/${clase.totalClases}`,
+      ),
+    );
 
   completa.prepend(hora);
   contenedor.append(completa, compacta);
@@ -111,7 +113,7 @@ function tooltipClase(c: Clase): string {
     `Vehículo: ${c.vehiculo?.placa ?? 'sin asignar'}`,
     `Práctica: ${TIPO_PRACTICA_LABEL[c.tipoPractica]}`,
     `Estado: ${ESTADO_CLASE_LABEL[c.estado]}`,
-    ...(c.numeroClase && c.totalClases ? [`Clase ${c.numeroClase} de ${c.totalClases}`] : []),
+    ...(etiquetaClase(c) ? [etiquetaClase(c)!] : []),
   ].join('\n');
 }
 
@@ -166,9 +168,9 @@ export class Horarios implements OnInit {
       // la vista de día da más ancho por clase y evita que se compriman ilegibles.
       right: 'timeGridWeek,timeGridDay',
     },
-    // Grilla de horario laboral: los 7 días de la semana, 05:00 - 22:00
+    // Grilla de horario laboral: los 7 días de la semana, 05:00 - 23:00
     slotMinTime: '05:00:00',
-    slotMaxTime: '22:00:00',
+    slotMaxTime: '23:00:00',
     slotDuration: '00:30:00',
     slotLabelInterval: '01:00:00',
     slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
@@ -180,18 +182,12 @@ export class Horarios implements OnInit {
     selectable: true,
     selectMirror: true,
     unselectAuto: true,
-    // Cualquier hora en punto entre 05:00 y 22:00 sirve de inicio (ver HORAS_INICIO_VALIDAS en
-    // horarios.service.ts y clase-form-modal.ts), salvo el refrigerio de 1-2pm. Esto solo sombrea
-    // esa franja y evita arrastrar una selección sobre ella — la hora exacta se termina de elegir
-    // en el propio formulario (select), no arrastrando en el calendario.
-    businessHours: [
-      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '05:00', endTime: '13:00' },
-      { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '14:00', endTime: '22:00' },
-    ],
+    // Cualquier hora en punto entre 05:00 y 23:00 sirve de inicio (ver HORAS_INICIO_VALIDAS en
+    // horarios.service.ts y clase-form-modal.ts), sin refrigerio. La hora exacta se termina de
+    // elegir en el propio formulario (select). Un horario ya pasado también se puede seleccionar:
+    // abre el formulario en modo regularización (registrar una clase que no se cargó a tiempo).
+    businessHours: [{ daysOfWeek: [0, 1, 2, 3, 4, 5, 6], startTime: '05:00', endTime: '23:00' }],
     selectConstraint: 'businessHours',
-    // No se puede seleccionar (ni abrir el formulario en) un horario que ya pasó — el backend
-    // igual lo rechaza (rechazarSiEsPasado), esto solo evita ofrecerlo.
-    selectAllow: (info) => info.start >= new Date(),
     events: [],
     eventContent: renderContenidoClase,
     eventDidMount: (info) => {

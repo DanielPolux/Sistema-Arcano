@@ -6,7 +6,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoClase } from '@prisma/client';
+import { EstadoClase, NivelEvaluacion } from '@prisma/client';
 import { HorariosService } from './horarios.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -16,14 +16,20 @@ const DOMINGO = (hora: number, minuto = 0) =>
   new Date(2026, 7, 16, hora, minuto); // 16/08/2026 es domingo
 
 // Espejo de HORAS_INICIO_VALIDAS en horarios.service.ts (no se exporta, así que se repite acá):
-// cada hora en punto entre 05:00 y 22:00 que no cruce el refrigerio de 1 a 2pm.
-const TODAS_LAS_HORAS = [5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20];
+// cada hora en punto entre 05:00 y 23:00 (sin refrigerio: también 11, 12 y 13).
+const TODAS_LAS_HORAS = [
+  5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+];
 
 function crearPrismaMock() {
   return {
     $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn(),
-    evaluacion: { upsert: jest.fn() },
+    evaluacion: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({ id: 'eval-1', nivel: 'DOMINADO' }),
+    },
+    revisionEvaluacion: { create: jest.fn() },
     clase: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
@@ -113,10 +119,10 @@ describe('HorariosService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('rechaza una clase con fecha/hora anterior a ahora', async () => {
-      // "ahora" del beforeEach es 10/08/2026; LUNES(9) es 17/08/2026 → todavía futuro, así que
-      // acá se fuerza "ahora" a después de esa clase para probar el rechazo.
-      jest.setSystemTime(LUNES(10));
+    it('acepta una clase con fecha pasada (regularización)', async () => {
+      jest.setSystemTime(LUNES(15));
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
 
       await expect(
         service.create({
@@ -124,7 +130,55 @@ describe('HorariosService', () => {
           horaInicio: LUNES(9).toISOString(),
           horaFin: LUNES(11).toISOString(),
         }),
-      ).rejects.toThrow(/ya pasó/);
+      ).resolves.toBeDefined();
+    });
+
+    it('regulariza una clase pasada como completada guardando su evaluación', async () => {
+      jest.setSystemTime(LUNES(15));
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({
+        id: 'clase-1',
+        inscripcionId: 'insc',
+      });
+      prisma.clase.findUnique.mockResolvedValue({ id: 'clase-1' });
+
+      await service.create({
+        ...dtoBase,
+        horaInicio: LUNES(9).toISOString(),
+        horaFin: LUNES(11).toISOString(),
+        estado: EstadoClase.COMPLETADA,
+        evaluacion: { nivel: NivelEvaluacion.DOMINADO },
+      });
+
+      expect(prisma.clase.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ estado: EstadoClase.COMPLETADA }),
+        }),
+      );
+      expect(prisma.evaluacion.upsert).toHaveBeenCalled();
+    });
+
+    it('no crea como completada una clase que todavía no empieza, ni completada sin evaluación', async () => {
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+          estado: EstadoClase.COMPLETADA,
+          evaluacion: { nivel: NivelEvaluacion.DOMINADO },
+        }),
+      ).rejects.toThrow(/ya empezó/);
+
+      jest.setSystemTime(LUNES(15));
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(9).toISOString(),
+          horaFin: LUNES(11).toISOString(),
+          estado: EstadoClase.COMPLETADA,
+        }),
+      ).rejects.toThrow(/requiere una evaluación/);
+      expect(prisma.clase.create).not.toHaveBeenCalled();
     });
 
     it('acepta clases en domingo (la academia trabaja los 7 días)', async () => {
@@ -140,7 +194,20 @@ describe('HorariosService', () => {
       ).resolves.toBeDefined();
     });
 
-    it('rechaza una hora de inicio fuera del horario laboral o que cruce el refrigerio', async () => {
+    it('acepta clases de 13:00 a 15:00 (ya no hay refrigerio)', async () => {
+      prisma.clase.findFirst.mockResolvedValue(null);
+      prisma.clase.create.mockResolvedValue({ id: 'clase-1' });
+
+      await expect(
+        service.create({
+          ...dtoBase,
+          horaInicio: LUNES(13).toISOString(),
+          horaFin: LUNES(15).toISOString(),
+        }),
+      ).resolves.toBeDefined();
+    });
+
+    it('rechaza una hora de inicio fuera del horario laboral', async () => {
       // 04:00: antes de la apertura
       await expect(
         service.create({
@@ -150,21 +217,12 @@ describe('HorariosService', () => {
         }),
       ).rejects.toThrow(/2 horas fijas/);
 
-      // 1pm: es el refrigerio (1 a 2pm), no una hora válida
-      await expect(
-        service.create({
-          ...dtoBase,
-          horaInicio: LUNES(13).toISOString(),
-          horaFin: LUNES(15).toISOString(),
-        }),
-      ).rejects.toThrow(/2 horas fijas/);
-
       // 21:00: no alcanza a terminar antes del cierre (22:00)
       await expect(
         service.create({
           ...dtoBase,
-          horaInicio: LUNES(21).toISOString(),
-          horaFin: LUNES(23).toISOString(),
+          horaInicio: LUNES(22).toISOString(),
+          horaFin: LUNES(24).toISOString(),
         }),
       ).rejects.toThrow(/2 horas fijas/);
     });
@@ -861,17 +919,17 @@ describe('HorariosService', () => {
       expect(prisma.clase.update).toHaveBeenCalled();
     });
 
-    it('rechaza si se reprograma una clase a un horario que también ya pasó', async () => {
+    it('permite mover una clase a otro horario que también ya pasó (regularización)', async () => {
       jest.setSystemTime(LUNES(15)); // "ahora" después de la clase original (9-11am)
       prisma.clase.findUnique.mockResolvedValue(claseActual);
 
       await expect(
         service.update('clase-1', academiaId, {
-          horaInicio: LUNES(11).toISOString(), // otro bloque válido, pero igual antes de "ahora" (3pm)
+          horaInicio: LUNES(11).toISOString(), // otro bloque válido, antes de "ahora" (3pm)
           horaFin: LUNES(13).toISOString(),
         }),
-      ).rejects.toThrow(/ya pasó/);
-      expect(prisma.clase.update).not.toHaveBeenCalled();
+      ).resolves.toBeDefined();
+      expect(prisma.clase.update).toHaveBeenCalled();
     });
   });
 
@@ -885,6 +943,34 @@ describe('HorariosService', () => {
       inscripcion: null,
       solicitudLibre: null,
       ...extra,
+    });
+
+    it('respeta el número y el total fijados a mano, y las clases siguientes continúan desde ahí', async () => {
+      prisma.clase.findMany
+        .mockResolvedValueOnce(
+          ['c1', 'c2', 'c3', 'c4'].map((id) =>
+            clase(id, { inscripcionId: 'insc', inscripcion: plan }),
+          ),
+        )
+        .mockResolvedValueOnce([
+          { id: 'c1', inscripcionId: 'insc', solicitudLibreId: null },
+          {
+            id: 'c2',
+            inscripcionId: 'insc',
+            solicitudLibreId: null,
+            numeroManual: 7,
+            totalManual: 12,
+          },
+          { id: 'c3', inscripcionId: 'insc', solicitudLibreId: null },
+          { id: 'c4', inscripcionId: 'insc', solicitudLibreId: null },
+        ]);
+
+      const r = await service.findSemana('academia-1', LUNES(0), LUNES(23));
+      expect(
+        Object.fromEntries(
+          r.map((c) => [c.id, [c.numeroClase, c.totalClases]]),
+        ),
+      ).toEqual({ c1: [1, 5], c2: [7, 12], c3: [8, 12], c4: [9, 12] });
     });
 
     it('numera por plan o pedido libre, contando todas sus clases (no solo las de la semana)', async () => {
@@ -1020,7 +1106,8 @@ describe('HorariosService', () => {
         alumnoId: 'alumno-1',
         instructorId: 'instructor-1',
       });
-      expect(bloques).toEqual(sinHoras([14, 15]));
+      // 13:00 también choca (13-15 se cruza con 14-16) ahora que no hay refrigerio.
+      expect(bloques).toEqual(sinHoras([13, 14, 15]));
     });
 
     it('excluye las horas que se solapan si el vehículo elegido ya está asignado ahí', async () => {
@@ -1089,12 +1176,12 @@ describe('HorariosService', () => {
       );
     });
 
-    it('no ofrece una hora que ya pasó', async () => {
+    it('también ofrece horas que ya pasaron (para regularizar clases)', async () => {
       prisma.clase.findMany.mockResolvedValue([]);
       jest.setSystemTime(LUNES(12));
 
       const bloques = await service.bloquesLibres(academiaId, LUNES(0), {});
-      expect(bloques).toEqual(TODAS_LAS_HORAS.filter((h) => h >= 12));
+      expect(bloques).toEqual(TODAS_LAS_HORAS);
     });
   });
 });

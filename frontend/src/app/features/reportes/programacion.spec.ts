@@ -69,6 +69,6 @@ describe('Programación diaria', () => {
     expect(c.etiqueta(quinta, 6)).toBe('(10)');
     expect(c.clases('i', 7)).toEqual([]);
     expect(c.hora(5)).toBe('05:00');
-    expect(c.horas.at(-1)).toBe(21);
+    expect(c.horas.at(-1)).toBe(22); // última fila 22:00–23:00
   });
 });

@@ -8,6 +8,10 @@ import { DURACION_BLOQUE_HORAS } from './horario-laboral';
  * ocupan horas, mismo criterio que inscripcionParaClase/validarCupoSolicitud) en orden de fecha,
  * mirando todas las clases del plan y no solo las de la semana pedida. Canceladas / no asistió,
  * o clases históricas sin plan, quedan sin número (null).
+ *
+ * Si una clase tiene `numeroManual` (fijado desde Programación), toma ese número y las
+ * siguientes del mismo plan continúan desde ahí (n+1, n+2…). Igual con `totalManual`: fija el
+ * "de M" de esa clase y de las siguientes del mismo plan.
  */
 export async function numerarClases<
   T extends {
@@ -37,30 +41,44 @@ export async function numerarClases<
         { solicitudLibreId: { in: solicitudIds } },
       ],
     },
-    select: { id: true, inscripcionId: true, solicitudLibreId: true },
+    select: {
+      id: true,
+      inscripcionId: true,
+      solicitudLibreId: true,
+      numeroManual: true,
+      totalManual: true,
+    },
     orderBy: [{ horaInicio: 'asc' }, { id: 'asc' }],
   });
   const posicion = new Map<string, number>();
+  const totalFijado = new Map<string, number>();
   const vistasPorGrupo = new Map<string, number>();
+  const totalPorGrupo = new Map<string, number>();
   for (const c of todas) {
     const grupo = c.inscripcionId ?? `libre:${c.solicitudLibreId}`;
-    const n = (vistasPorGrupo.get(grupo) ?? 0) + 1;
+    const n = c.numeroManual ?? (vistasPorGrupo.get(grupo) ?? 0) + 1;
     vistasPorGrupo.set(grupo, n);
     posicion.set(c.id, n);
+    if (c.totalManual) totalPorGrupo.set(grupo, c.totalManual);
+    const total = totalPorGrupo.get(grupo);
+    if (total) totalFijado.set(c.id, total);
   }
 
   return clases.map((c) => {
     const numero = posicion.get(c.id);
-    const total = c.solicitudLibre
-      ? c.solicitudLibre.clasesSolicitadas
+    const total = totalFijado.has(c.id)
+      ? totalFijado.get(c.id)!
+      : c.solicitudLibre
+        ? c.solicitudLibre.clasesSolicitadas
       : c.inscripcion
         ? Math.ceil(
             (c.inscripcion.horasViaPublica + c.inscripcion.horasCircuito) /
               DURACION_BLOQUE_HORAS,
           )
         : null;
+    // Un número manual puede pasar del total contratado: se respeta y el total se ajusta.
     return numero && total
-      ? { ...c, numeroClase: numero, totalClases: total }
+      ? { ...c, numeroClase: numero, totalClases: Math.max(total, numero) }
       : { ...c, ...sinNumero };
   });
 }

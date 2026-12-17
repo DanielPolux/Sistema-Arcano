@@ -45,7 +45,7 @@ import {
 export class HorariosService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateClaseDto) {
+  async create(dto: CreateClaseDto, autor?: JwtPayload) {
     if (!dto.academiaId) throw new ForbiddenException('academiaId requerido');
     const academiaId = dto.academiaId;
     if (!!dto.alumnoId === !!dto.alumnoLibre)
@@ -56,7 +56,23 @@ export class HorariosService {
     const horaFin = new Date(dto.horaFin);
 
     validarHorarioLaboral(horaInicio, horaFin);
-    rechazarSiEsPasado(horaInicio);
+    // Se permite una fecha pasada (regularizar una clase que se dictó y no se registró). En ese
+    // caso puede crearse ya como COMPLETADA (con su evaluación) o NO_ASISTIO.
+    const estado = dto.estado ?? EstadoClase.PROGRAMADA;
+    if (estado === EstadoClase.CANCELADA)
+      throw new BadRequestException('No se puede crear una clase cancelada');
+    if (estado !== EstadoClase.PROGRAMADA && horaInicio > new Date())
+      throw new BadRequestException(
+        'Solo se puede registrar como completada o inasistencia una clase que ya empezó',
+      );
+    if (estado === EstadoClase.COMPLETADA && !dto.evaluacion)
+      throw new BadRequestException(
+        'La clase completada requiere una evaluación',
+      );
+    if (estado !== EstadoClase.COMPLETADA && dto.evaluacion)
+      throw new BadRequestException(
+        'Solo se pueden evaluar clases completadas',
+      );
 
     // Un alumno libre que vuelve (mismo celular) también tiene que pasar el control de traslape.
     const alumnoId = dto.alumnoLibre
@@ -76,7 +92,7 @@ export class HorariosService {
       horaFin,
     });
 
-    const { alumnoLibre, ...datos } = dto;
+    const { alumnoLibre, evaluacion, ...datos } = dto;
     return this.prisma.$transaction(async (tx) => {
       // Alumno libre: sin inscripción — la clase descuenta de su SolicitudLibre (que limita
       // cuántas clases pidió). Alumno regular: descuenta horas de su inscripción, como siempre.
@@ -96,7 +112,7 @@ export class HorariosService {
               horaFin,
             }),
           };
-      return tx.clase.create({
+      const clase = await tx.clase.create({
         data: {
           academiaId,
           ...reserva,
@@ -104,9 +120,18 @@ export class HorariosService {
           vehiculoId: dto.vehiculoId,
           horaInicio,
           horaFin,
+          estado,
           tipoPractica: dto.tipoPractica,
           notas: dto.notas,
         },
+        include: INCLUDE_RELACIONES,
+      });
+      if (!evaluacion) return clase;
+      await guardarEvaluacion(tx, { claseId: clase.id, ...evaluacion }, autor);
+      if (clase.inscripcionId)
+        await finalizarInscripcionSiCompleta(tx, clase.inscripcionId);
+      return tx.clase.findUniqueOrThrow({
+        where: { id: clase.id },
         include: INCLUDE_RELACIONES,
       });
     });
@@ -316,10 +341,8 @@ export class HorariosService {
         const seMueveElHorario =
           horaInicio.getTime() !== actual.horaInicio.getTime() ||
           horaFin.getTime() !== actual.horaFin.getTime();
-        if (seMueveElHorario) {
-          validarHorarioLaboral(horaInicio, horaFin);
-          rechazarSiEsPasado(horaInicio);
-        }
+        // Mover a una fecha pasada está permitido (regularización), igual que al crear.
+        if (seMueveElHorario) validarHorarioLaboral(horaInicio, horaFin);
         await validarSinTraslape(
           this.prisma,
           {

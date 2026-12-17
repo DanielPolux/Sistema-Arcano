@@ -34,7 +34,7 @@ export class HorariosController {
   @Post()
   create(@Body() dto: CreateClaseDto, @CurrentUser() user: JwtPayload) {
     if (user.rol === Rol.ADMIN_ACADEMIA) dto.academiaId = user.academiaId!;
-    return this.service.create(dto);
+    return this.service.create(dto, user);
   }
 
   // Agendado rápido desde la ficha del alumno: sin elegir instructor, se auto-asigna
@@ -110,7 +110,7 @@ export class HorariosController {
     return this.service.alumnoLibrePorTelefono(academiaId, telefono);
   }
 
-  // Vista principal del calendario semanal (grilla de los 7 días, 05:00–22:00) que consume el frontend
+  // Vista principal del calendario semanal (grilla de los 7 días, 05:00–23:00) que consume el frontend
   @Get('semana')
   async findSemana(
     @CurrentUser() user: JwtPayload,

@@ -1,4 +1,5 @@
-import { TipoPractica } from '@prisma/client';
+import { OmitType } from '@nestjs/mapped-types';
+import { EstadoClase, TipoPractica } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
@@ -8,7 +9,12 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { CreateEvaluacionDto } from '../../evaluaciones/dto/create-evaluacion.dto';
 import { AlumnoLibreDto } from './alumno-libre.dto';
+
+export class EvaluacionClaseDto extends OmitType(CreateEvaluacionDto, [
+  'claseId',
+] as const) {}
 
 export class CreateClaseDto {
   // Obligatorio salvo para un alumno libre, que se manda en `alumnoLibre` (uno u otro, no ambos —
@@ -51,4 +57,15 @@ export class CreateClaseDto {
   @IsOptional()
   @IsString()
   academiaId?: string;
+
+  // Al crear, solo para regularizar una clase pasada (COMPLETADA / NO_ASISTIO); al editar, el
+  // estado normal de la clase.
+  @IsOptional()
+  @IsEnum(EstadoClase)
+  estado?: EstadoClase;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EvaluacionClaseDto)
+  evaluacion?: EvaluacionClaseDto;
 }

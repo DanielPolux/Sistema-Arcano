@@ -13,11 +13,11 @@ El cuadro identifica academia, fecha de las clases y momento de generación. Mue
 
 Cada clase dura dos horas. El número entre paréntesis indica la hora de práctica dentro de la inscripción: la primera clase muestra (01) y (02), la quinta muestra (09) y (10) en sus respectivas filas. La numeración sigue el orden cronológico de las clases programadas y completadas de esa inscripción. Las canceladas y las ausencias no consumen horas ni números. Una inscripción nueva empieza otra vez en (01); conserva el historial del plan anterior.
 
-Los espacios libres se identifican como **Libre** y el refrigerio como **13:00–14:00**. La vista y el PDF descargado corresponden a la misma consulta. La descarga PDF vence a los 15 minutos o al reiniciar el servicio; en ese caso pulsa **Generar / actualizar**.
+Los espacios libres se identifican como **Libre**; no hay franja de refrigerio, también se programa de 13:00 a 14:00. Para corregir el número de una clase pulsa **✎** junto al alumno; las clases siguientes continúan desde ese número (**Automático** lo devuelve a la numeración normal). La vista y el PDF descargado corresponden a la misma consulta. La descarga PDF vence a los 15 minutos o al reiniciar el servicio; en ese caso pulsa **Generar / actualizar**.
 
 ## Horario ampliado
 
-El calendario abarca **05:00–22:00**, todos los días. Sus etiquetas horarias van de **05:00 a 21:00**; la última fila termina a las 22:00. Los formularios usan formato de 24 horas. La última clase de dos horas puede comenzar a las **20:00**. Continúan aplicándose el refrigerio y las validaciones de disponibilidad.
+El calendario abarca **05:00–23:00**, todos los días. Sus etiquetas horarias van de **05:00 a 22:00**; la última fila termina a las 23:00. Los formularios usan formato de 24 horas. La última clase de dos horas puede comenzar a las **21:00**. Continúan aplicándose las validaciones de disponibilidad. Se pueden registrar clases con fecha anterior (regularización) como Completada —con su evaluación— o No asistió.
 
 ## Registrar un pago y obtener su PDF
 

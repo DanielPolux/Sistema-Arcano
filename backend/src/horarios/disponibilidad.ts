@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EstadoClase, Prisma } from '@prisma/client';
 import {
+  bloquesDelDia,
   bloquesFuturosDelDia,
   inicioDeSemana,
   rangoDelDia,
@@ -186,7 +187,7 @@ export async function horasLibresDelDia(
     },
   });
 
-  return bloquesFuturosDelDia(inicioDia)
+  return bloquesDelDia(inicioDia)
     .filter(
       ({ horaInicio, horaFin }) =>
         !clasesDelDia.some(

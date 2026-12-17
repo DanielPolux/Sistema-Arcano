@@ -75,8 +75,44 @@ td {
 td.ocupado {
   background: #fef3c7;
 }
-td.refrigerio {
-  background: #e2e8f0;
+.editar-numero {
+  display: inline;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  background: transparent;
+  color: #173650;
+  border-color: #94a3b8;
+  vertical-align: middle;
+}
+.editor-numero {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  input {
+    width: 100px;
+    padding: 6px 8px;
+  }
+  small {
+    color: #52647a;
+    font-weight: 500;
+  }
+  .botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  button.secundario {
+    background: white;
+    color: #173650;
+  }
 }
 td strong,
 td span {

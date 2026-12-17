@@ -11,7 +11,14 @@ import { EvaluacionesService } from '../../../core/services/evaluaciones.service
 import { InscripcionesService } from '../../../core/services/inscripciones.service';
 import { Inscripcion } from '../../../core/models/inscripcion.model';
 import { CargaLista } from '../../../shared/utils/carga-lista';
-import { Clase, EstadoClase, TIPO_PRACTICA_LABEL, TipoPractica } from '../../../core/models/clase.model';
+import {
+  Clase,
+  EstadoClase,
+  TIPO_PRACTICA_LABEL,
+  TipoPractica,
+  etiquetaClase,
+  leerEtiqueta,
+} from '../../../core/models/clase.model';
 import { Alumno } from '../../../core/models/alumno.model';
 import { Instructor } from '../../../core/models/instructor.model';
 import { Vehiculo } from '../../../core/models/vehiculo.model';
@@ -97,10 +104,15 @@ export class ClaseFormModal implements OnInit, OnDestroy {
     proximaClase: '',
   };
 
-  // Cota mínima para el <input type="date">, fijada al abrir el formulario — solo se aplica en
-  // modo 'crear' (ver plantilla); al editar, una clase ya pasada debe poder seguir editándose
-  // mientras no se reprograme, igual que valida el backend (rechazarSiEsPasado).
-  readonly minFecha = toFechaLocal(new Date());
+  // Al crear en una fecha/hora que ya pasó se está regularizando una clase que se dictó y no se
+  // registró a tiempo: se elige si quedó Completada (con evaluación) o No asistió.
+  private eraRegularizacion = false;
+
+  // Caja de texto "Etiqueta en el calendario" (solo al editar). "Clase 7 de 12" se guarda como
+  // número/total (las siguientes clases del plan continúan desde ahí); otro texto, tal cual.
+  etiquetaTexto = '';
+  private etiquetaInicial = '';
+  etiquetaAutomatica = false; // "Volver a automático": borra lo fijado a mano
 
   alumnos = signal<Alumno[]>([]);
   instructores = signal<Instructor[]>([]);
@@ -157,6 +169,7 @@ export class ClaseFormModal implements OnInit, OnDestroy {
         notas: this.clase.notas ?? '',
         estado: this.clase.estado,
       };
+      this.etiquetaTexto = this.etiquetaInicial = etiquetaClase(this.clase) ?? '';
       // Ya tenía una evaluación (p. ej. se reabre para corregir el nivel): se precarga en vez de
       // dejar los valores por defecto, que la pisarían sin querer al tocar "Guardar".
       if (this.clase.evaluacion) {
@@ -301,8 +314,7 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   }
 
   // true si formData.fecha/horaInicio siguen siendo exactamente el horario que la clase ya tenía
-  // (sin importar si alumno/instructor/vehículo cambiaron) — misma comparación que usa guardar()
-  // (seEstaMoviendoElHorario) para no bloquear el "ya pasó" cuando no se reprograma.
+  // (sin importar si alumno/instructor/vehículo cambiaron).
   private esHorarioActualSinMover(): boolean {
     const rango = this.rangoElegido();
     return !!this.clase && !!rango && rango.horaInicio.getTime() === new Date(this.clase.horaInicio).getTime();
@@ -312,16 +324,6 @@ export class ClaseFormModal implements OnInit, OnDestroy {
   private rangoElegido(): { horaInicio: Date; horaFin: Date } | null {
     if (!this.formData.fecha || this.formData.horaInicio === '') return null;
     return construirRango(this.formData.fecha, this.formData.horaInicio);
-  }
-
-  // true si es una clase nueva, o si el horario cambió respecto al de la clase existente —
-  // ver nota en minFecha: no se debe bloquear guardar una clase ya pasada si no se la mueve.
-  private seEstaMoviendoElHorario(horaInicio: Date, horaFin: Date): boolean {
-    if (!this.clase) return true;
-    return (
-      horaInicio.getTime() !== new Date(this.clase.horaInicio).getTime() ||
-      horaFin.getTime() !== new Date(this.clase.horaFin).getTime()
-    );
   }
 
   // Completada / No asistió solo se pueden marcar cuando la clase ya empezó — mismo criterio que
@@ -334,14 +336,65 @@ export class ClaseFormModal implements OnInit, OnDestroy {
     return !!rango && rango.horaInicio.getTime() > Date.now();
   }
 
+  puedeEditarEtiqueta(): boolean {
+    return this.modo === 'editar' && !!this.clase;
+  }
+
+  tieneEtiquetaManual(): boolean {
+    return !!this.clase?.numeroManual || !!this.clase?.totalManual || !!this.clase?.etiquetaManual;
+  }
+
+  volverEtiquetaAutomatica() {
+    this.etiquetaAutomatica = true;
+  }
+
+  /** Campos de etiqueta a enviar (vacío si no cambió), o null si el texto es inválido. */
+  private cambiosEtiqueta(): {
+    numeroManual?: number | null;
+    totalManual?: number | null;
+    etiquetaManual?: string | null;
+  } | null {
+    const clase = this.clase;
+    if (!this.puedeEditarEtiqueta() || !clase) return {};
+    if (this.etiquetaAutomatica)
+      return { numeroManual: null, totalManual: null, etiquetaManual: null };
+    const texto = this.etiquetaTexto.trim();
+    if (texto === this.etiquetaInicial.trim()) return {};
+    if (texto.length > 60) return null;
+    // Vacía: se quita solo el texto libre y vuelve a mostrarse "Clase N de M".
+    if (!texto) return { etiquetaManual: null };
+    const numeros = leerEtiqueta(texto);
+    // "N de M" en una clase con plan: se guarda como número/total para que las siguientes sigan.
+    if (numeros && clase.numeroClase && clase.totalClases)
+      return {
+        etiquetaManual: null,
+        ...(numeros.numero !== clase.numeroClase ? { numeroManual: numeros.numero } : {}),
+        ...(numeros.total !== clase.totalClases ? { totalManual: numeros.total } : {}),
+      };
+    return { etiquetaManual: texto };
+  }
+
+  /** true si se está creando una clase en un horario que ya empezó (regularización). */
+  esRegularizacion(): boolean {
+    const rango = this.rangoElegido();
+    return this.modo === 'crear' && !!rango && rango.horaInicio.getTime() <= Date.now();
+  }
+
+  /** Estados que se ofrecen: al regularizar no tiene sentido crear una clase ya cancelada. */
+  estadosDisponibles() {
+    return this.modo === 'crear'
+      ? this.estadosClase.filter((e) => e.valor !== EstadoClase.CANCELADA)
+      : this.estadosClase;
+  }
+
   // Se llama al abrir el formulario y cada vez que cambian fecha/alumno/instructor/vehículo (ver
   // (ngModelChange) en la plantilla) — vuelve a consultar cuáles horas siguen libres.
   onFiltroSlotCambiado() {
-    // Al crear no se acepta una fecha anterior a hoy aunque se escriba a mano (el `min` del
-    // <input type="date"> solo limita el selector): vuelve a hoy.
-    if (this.modo === 'crear' && this.formData.fecha && this.formData.fecha < this.minFecha) {
-      this.formData.fecha = this.minFecha;
-      this.error.set('No se pueden programar clases en una fecha que ya pasó.');
+    // Al pasar a un horario ya pasado se propone "Completada"; al volver al futuro, "Programada".
+    const regularizacion = this.esRegularizacion();
+    if (this.modo === 'crear' && regularizacion !== this.eraRegularizacion) {
+      this.eraRegularizacion = regularizacion;
+      this.formData.estado = regularizacion ? EstadoClase.COMPLETADA : EstadoClase.PROGRAMADA;
     }
     if (this.modo === 'crear' && !this.esLibre && this.formData.alumnoId !== this.ultimoAlumno) {
       this.ultimoAlumno = this.formData.alumnoId;
@@ -544,8 +597,8 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       return;
     }
     const { horaInicio, horaFin } = rango;
-    if (horaInicio < new Date() && this.seEstaMoviendoElHorario(horaInicio, horaFin)) {
-      this.error.set('No se pueden programar clases en una fecha u hora que ya pasó.');
+    if (this.estadoBloqueado(this.formData.estado)) {
+      this.error.set('Una clase que todavía no empieza solo puede quedar como Programada.');
       return;
     }
     if (this.modo === 'crear' && this.esLibre) {
@@ -565,6 +618,11 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       this.error.set('Selecciona el plan contratado para esta clase.');
       return;
     }
+    const etiqueta = this.cambiosEtiqueta();
+    if (!etiqueta) {
+      this.error.set('La etiqueta puede tener como máximo 60 caracteres.');
+      return;
+    }
     const payload = {
       ...(this.modo === 'crear' ? { academiaId: this.academiaAlumno() } : {}),
       inscripcionId: this.inscripcionId || undefined,
@@ -574,9 +632,10 @@ export class ClaseFormModal implements OnInit, OnDestroy {
 
     this.enviar(
       this.modo === 'crear'
-        ? this.horariosService.crear(payload)
+        ? this.horariosService.crear({ ...payload, ...this.estadoRegularizacion() })
         : this.horariosService.actualizar(this.clase!.id, {
             ...payload,
+            ...etiqueta,
             estado: this.formData.estado,
             evaluacion: this.evaluacionSiCompletada(),
           }),
@@ -602,6 +661,7 @@ export class ClaseFormModal implements OnInit, OnDestroy {
         academiaId: this.instructores().find((i) => i.id === this.formData.instructorId)?.academiaId,
         alumnoLibre: this.alumnoLibre.paraEnviar(),
         ...this.datosHorario(horaInicio, horaFin),
+        ...this.estadoRegularizacion(),
       }),
     );
   }
@@ -616,6 +676,12 @@ export class ClaseFormModal implements OnInit, OnDestroy {
       tipoPractica: this.formData.tipoPractica,
       notas: this.formData.notas || undefined,
     };
+  }
+
+  /** Al crear: estado y evaluación solo se mandan si se regulariza una clase ya pasada. */
+  private estadoRegularizacion() {
+    if (!this.esRegularizacion() || this.formData.estado === EstadoClase.PROGRAMADA) return {};
+    return { estado: this.formData.estado, evaluacion: this.evaluacionSiCompletada() };
   }
 
   private evaluacionSiCompletada() {
